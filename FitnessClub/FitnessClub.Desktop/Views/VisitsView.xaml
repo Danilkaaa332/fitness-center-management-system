@@ -1,0 +1,67 @@
+<UserControl x:Class="FitnessClub.Desktop.Views.VisitsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:FitnessClub.Desktop.Views"
+             xmlns:conv="clr-namespace:FitnessClub.Desktop.Converters">
+    <UserControl.Resources>
+        <conv:StatusToBrushConverter x:Key="StatusBrush" />
+    </UserControl.Resources>
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="Посещения" Style="{StaticResource H1}" Margin="0,0,0,18" />
+        <v:MessageBar DockPanel.Dock="Top" />
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="260" />
+            </Grid.ColumnDefinitions>
+
+            <Border Style="{StaticResource Card}" Margin="0,0,16,0">
+                <DataGrid ItemsSource="{Binding Items}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Клиент" Binding="{Binding Customer}" Width="*" MinWidth="125" />
+                        <DataGridTextColumn Header="Абонемент" Binding="{Binding Membership}" Width="140" />
+                        <DataGridTextColumn Header="Дата" Binding="{Binding VisitDate, StringFormat=dd.MM.yyyy}" Width="82" />
+                        <DataGridTemplateColumn Header="Статус" Width="76">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Status}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                               Foreground="{Binding Status, Converter={StaticResource StatusBrush}}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+
+            <Border Grid.Column="1" Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Отметить посещение" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,16" />
+                    <TextBlock Text="Клиент" Style="{StaticResource Muted}" Margin="0,0,0,4" />
+                    <ComboBox ItemsSource="{Binding Customers}" SelectedItem="{Binding Customer}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding FullName}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Text="Абонемент" Style="{StaticResource Muted}" Margin="0,0,0,4" />
+                    <ComboBox ItemsSource="{Binding CustomerMemberships}" SelectedItem="{Binding Membership}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock>
+                                    <Run Text="{Binding Type, Mode=OneWay}" />
+                                    <Run Text=" до " />
+                                    <Run Text="{Binding EndDate, StringFormat=dd.MM.yyyy, Mode=OneWay}" />
+                                </TextBlock>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Text="Дата" Style="{StaticResource Muted}" Margin="0,0,0,4" />
+                    <DatePicker SelectedDate="{Binding Date}" />
+                    <Button Content="Отметить" Style="{StaticResource PrimaryButton}" Command="{Binding RegisterCommand}"
+                            HorizontalAlignment="Left" Margin="0,10,0,0" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

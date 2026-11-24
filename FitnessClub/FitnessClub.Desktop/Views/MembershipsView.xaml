@@ -1,0 +1,64 @@
+<UserControl x:Class="FitnessClub.Desktop.Views.MembershipsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:FitnessClub.Desktop.Views"
+             xmlns:conv="clr-namespace:FitnessClub.Desktop.Converters">
+    <UserControl.Resources>
+        <conv:StatusToBrushConverter x:Key="StatusBrush" />
+    </UserControl.Resources>
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="Абонементы" Style="{StaticResource H1}" Margin="0,0,0,18" />
+        <v:MessageBar DockPanel.Dock="Top" />
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="260" />
+            </Grid.ColumnDefinitions>
+
+            <Border Style="{StaticResource Card}" Margin="0,0,16,0">
+                <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding Selected, Mode=TwoWay}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Клиент" Binding="{Binding Customer}" Width="*" MinWidth="130" />
+                        <DataGridTextColumn Header="Тип" Binding="{Binding Type}" Width="140" />
+                        <DataGridTextColumn Header="С" Binding="{Binding StartDate, StringFormat=dd.MM.yyyy}" Width="82" />
+                        <DataGridTextColumn Header="По" Binding="{Binding EndDate, StringFormat=dd.MM.yyyy}" Width="82" />
+                        <DataGridTextColumn Header="Цена" Binding="{Binding Price, StringFormat={}{0:N0} руб.}" Width="80" />
+                        <DataGridTemplateColumn Header="Статус" Width="72">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                               Foreground="{Binding StatusText, Converter={StaticResource StatusBrush}}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+
+            <Border Grid.Column="1" Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Оформить абонемент" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,16" />
+                    <TextBlock Text="Клиент" Style="{StaticResource Muted}" Margin="0,0,0,4" />
+                    <ComboBox ItemsSource="{Binding Customers}" SelectedItem="{Binding Customer}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding FullName}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Text="Тип абонемента" Style="{StaticResource Muted}" Margin="0,0,0,4" />
+                    <ComboBox ItemsSource="{Binding Templates}" SelectedItem="{Binding Template}" />
+                    <TextBlock Text="Дата начала" Style="{StaticResource Muted}" Margin="0,0,0,4" />
+                    <DatePicker SelectedDate="{Binding Start}" />
+                    <TextBlock Margin="0,0,0,12">
+                        <Run Text="Действует до: " Foreground="{StaticResource MutedBrush}" />
+                        <Run Text="{Binding EndPreview, Mode=OneWay}" FontWeight="SemiBold" Foreground="{StaticResource Accent2Brush}" />
+                    </TextBlock>
+                    <Button Content="Оформить" Style="{StaticResource PrimaryButton}" Command="{Binding CreateCommand}" HorizontalAlignment="Left" />
+                    <Button Content="Отменить выбранный" Style="{StaticResource DangerButton}" Command="{Binding CancelCommand}"
+                            HorizontalAlignment="Left" Margin="0,10,0,0" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

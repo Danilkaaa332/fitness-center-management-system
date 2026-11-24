@@ -1,0 +1,48 @@
+<UserControl x:Class="FitnessClub.Desktop.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:FitnessClub.Desktop.Views"
+             xmlns:conv="clr-namespace:FitnessClub.Desktop.Converters">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,22">
+            <TextBlock Text="Обзор" Style="{StaticResource H1}" />
+            <TextBlock Text="{Binding Today}" Style="{StaticResource Muted}" Margin="0,4,0,0" />
+        </StackPanel>
+        <v:MessageBar DockPanel.Dock="Top" />
+        <UniformGrid Columns="3" Rows="2" VerticalAlignment="Top" DataContext="{Binding}">
+            <Border Style="{StaticResource Card}" Margin="0,0,14,14">
+                <StackPanel>
+                    <TextBlock Text="Клиентов в базе" Style="{StaticResource Muted}" />
+                    <TextBlock Text="{Binding Summary.CustomersTotal, FallbackValue=—}" FontSize="34" FontWeight="SemiBold" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}" Margin="0,0,14,14">
+                <StackPanel>
+                    <TextBlock Text="Активных абонементов" Style="{StaticResource Muted}" />
+                    <TextBlock Text="{Binding Summary.ActiveMemberships, FallbackValue=—}" FontSize="34" FontWeight="SemiBold"
+                               Foreground="{StaticResource Accent2Brush}" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Посещений сегодня" Style="{StaticResource Muted}" />
+                    <TextBlock Text="{Binding Summary.VisitsToday, FallbackValue=—}" FontSize="34" FontWeight="SemiBold" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}" Margin="0,0,14,0">
+                <StackPanel>
+                    <TextBlock Text="Всего посещений" Style="{StaticResource Muted}" />
+                    <TextBlock Text="{Binding Summary.VisitsTotal, FallbackValue=—}" FontSize="34" FontWeight="SemiBold" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}" Margin="0,0,0,0" Grid.ColumnSpan="2">
+                <Border.Background><SolidColorBrush Color="#D9480F" /></Border.Background>
+                <StackPanel>
+                    <TextBlock Text="Выручка по абонементам" Foreground="#FFE3D6" FontSize="12" />
+                    <TextBlock Text="{Binding Summary.RevenueTotal, StringFormat={}{0:N0} руб., FallbackValue=—}"
+                               FontSize="34" FontWeight="SemiBold" Foreground="White" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+    </DockPanel>
+</UserControl>
