@@ -73,3 +73,27 @@ public record VisitDto(
     string Status
 );
 
+
+public static class CustomerStatuses
+{
+    public const string Active = "Active";
+    public const string Blocked = "Blocked";
+}
+
+public record CreateCustomerRequest(string FullName, string Phone, DateTime BirthDate);
+
+public record CreateMembershipRequest(
+    Guid CustomerId,
+    string Type,
+    DateTime StartDate,
+    int DurationDays,
+    decimal Price
+);
+
+public record SummaryReportDto(
+    int CustomersTotal,
+    int ActiveMemberships,
+    int VisitsTotal,
+    int VisitsToday,
+    decimal RevenueTotal
+);
