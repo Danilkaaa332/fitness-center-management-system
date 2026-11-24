@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using FitnessClub.Contracts;
 using Microsoft.Extensions.Logging;
 
@@ -8,14 +8,15 @@ public class VisitService
 {
     private readonly IMembershipValidationService _membershipValidator;
     private readonly ILogger<VisitService> _logger;
-    private readonly List<VisitDto> _visits = new();
+    private readonly IFitnessRepository _repository;
 
-    public VisitService(IMembershipValidationService membershipValidator, ILogger<VisitService> logger)
+    public VisitService(IMembershipValidationService membershipValidator, ILogger<VisitService> logger, IFitnessRepository repository)
     {
         ArgumentNullException.ThrowIfNull(membershipValidator);
         ArgumentNullException.ThrowIfNull(logger);
         _membershipValidator = membershipValidator;
         _logger = logger;
+        _repository = repository;
     }
 
     public async Task<RegisterVisitResult> RegisterVisitAsync(
@@ -34,15 +35,8 @@ public class VisitService
 
         if (!validation.IsValid)
             return new RegisterVisitResult(false, validation.ErrorCode, null);
-
-        if (_visits.Any(v => v.CustomerId == request.CustomerId && v.VisitDate.Date == request.VisitDate.Date))
-            return new RegisterVisitResult(false, FitnessErrorCodes.DuplicateVisit, null);
-
-        var visit = new VisitDto(Guid.NewGuid(), request.CustomerId, request.MembershipId, request.VisitDate, VisitStatuses.Registered);
-        _visits.Add(visit);
-        return new RegisterVisitResult(true, null, visit);
+        return await _repository.AddVisitAsync(request, cancellationToken);
     }
 
-
-    public IReadOnlyList<VisitDto> GetVisits() => _visits.AsReadOnly();
+    public IReadOnlyList<VisitDto> GetVisits() => _repository.GetVisits();
 }

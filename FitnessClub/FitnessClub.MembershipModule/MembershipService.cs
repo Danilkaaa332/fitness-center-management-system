@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using FitnessClub.Contracts;
 using Microsoft.Extensions.Logging;
 
@@ -7,12 +7,13 @@ namespace FitnessClub.MembershipModule;
 public class MembershipService : IMembershipValidationService
 {
     private readonly ILogger<MembershipService> _logger;
-    private readonly Dictionary<Guid, MembershipDto> _memberships = new();
+    private readonly IFitnessRepository _repository;
 
-    public MembershipService(ILogger<MembershipService> logger)
+    public MembershipService(ILogger<MembershipService> logger, IFitnessRepository repository)
     {
         ArgumentNullException.ThrowIfNull(logger);
         _logger = logger;
+        _repository = repository;
     }
 
     public MembershipDto CreateMembership(
@@ -31,13 +32,13 @@ public class MembershipService : IMembershipValidationService
             throw new ArgumentOutOfRangeException(nameof(durationDays), "Длительность должна быть больше 0.");
         if (price < 0)
             throw new ArgumentOutOfRangeException(nameof(price), "Стоимость не может быть отрицательной.");
-        if (string.IsNullOrWhiteSpace(status))
-            throw new ArgumentException("Статус абонемента не может быть пустым.", nameof(status));
+        if (status is not (MembershipStatuses.Active or MembershipStatuses.Blocked or MembershipStatuses.Frozen))
+            throw new ArgumentException("Недопустимый статус абонемента.", nameof(status));
 
         var membership = new MembershipDto(
             Guid.NewGuid(), customerId, type.Trim(), startDate, startDate.AddDays(durationDays), price, status.Trim());
 
-        _memberships[membership.Id] = membership;
+        _repository.AddMembership(membership);
         return membership;
     }
 
@@ -48,7 +49,8 @@ public class MembershipService : IMembershipValidationService
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (!_memberships.TryGetValue(request.MembershipId, out var membership))
+        var membership = _repository.GetMembership(request.MembershipId);
+        if (membership is null)
             return Task.FromResult(new ValidationResult(false, FitnessErrorCodes.MembershipNotFound));
 
         var normalizedStatus = membership.Status?.Trim() ?? string.Empty;
@@ -61,4 +63,7 @@ public class MembershipService : IMembershipValidationService
         return Task.FromResult(new ValidationResult(true, null));
     }
 
+    public IReadOnlyList<MembershipDto> GetAll() => _repository.GetMemberships();
+    public IReadOnlyList<MembershipDto> GetByCustomer(Guid customerId) => _repository.GetMemberships(customerId);
+    public bool Cancel(Guid membershipId) => _repository.CancelMembership(membershipId);
 }
