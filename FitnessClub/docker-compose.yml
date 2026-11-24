@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: fitnessclub
+      POSTGRES_USER: fitnessclub
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
+      TZ: Europe/Moscow
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fitnessclub -d fitnessclub"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+  api:
+    build:
+      context: .
+      dockerfile: FitnessClub.Api/Dockerfile
+    ports:
+      - "127.0.0.1:5080:8080"
+    environment:
+      ConnectionStrings__FitnessClub: "Host=db;Port=5432;Database=fitnessclub;Username=fitnessclub;Password=${POSTGRES_PASSWORD}"
+      TZ: Europe/Moscow
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+volumes:
+  postgres_data:

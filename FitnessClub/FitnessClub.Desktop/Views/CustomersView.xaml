@@ -1,0 +1,50 @@
+<UserControl x:Class="FitnessClub.Desktop.Views.CustomersView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:FitnessClub.Desktop.Views"
+             xmlns:conv="clr-namespace:FitnessClub.Desktop.Converters">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="Клиенты" Style="{StaticResource H1}" Margin="0,0,0,18" />
+        <v:MessageBar DockPanel.Dock="Top" />
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="260" />
+            </Grid.ColumnDefinitions>
+
+            <Border Style="{StaticResource Card}" Margin="0,0,16,0">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top">
+                        <Button DockPanel.Dock="Right" Content="Найти" Style="{StaticResource GhostButton}"
+                                Margin="8,0,0,10" Command="{Binding SearchCommand}" />
+                        <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" ToolTip="ФИО или телефон" />
+                    </DockPanel>
+                    <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding Selected, Mode=TwoWay}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="ФИО" Binding="{Binding FullName}" Width="*" MinWidth="125" />
+                            <DataGridTextColumn Header="Телефон" Binding="{Binding Phone}" Width="140" />
+                            <DataGridTextColumn Header="Дата рождения" Binding="{Binding BirthDate, StringFormat=dd.MM.yyyy}" Width="125" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+
+            <Border Grid.Column="1" Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="{Binding FormTitle}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,16" />
+                    <TextBlock Text="ФИО" Style="{StaticResource Muted}" Margin="0,0,0,4" />
+                    <TextBox Text="{Binding FullName, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Text="Телефон" Style="{StaticResource Muted}" Margin="0,0,0,4" />
+                    <TextBox Text="{Binding Phone, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Text="Дата рождения" Style="{StaticResource Muted}" Margin="0,0,0,4" />
+                    <DatePicker SelectedDate="{Binding BirthDate}" />
+                    <WrapPanel Margin="0,10,0,0">
+                        <Button Content="Сохранить" Style="{StaticResource PrimaryButton}" Command="{Binding SaveCommand}" />
+                        <Button Content="Новый" Style="{StaticResource GhostButton}" Command="{Binding NewCommand}" />
+                        <Button Content="Удалить" Style="{StaticResource DangerButton}" Margin="0,8,0,0" Command="{Binding DeleteCommand}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

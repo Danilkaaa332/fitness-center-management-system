@@ -1,0 +1,49 @@
+<Window x:Class="FitnessClub.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:FitnessClub.Desktop.ViewModels"
+        xmlns:v="clr-namespace:FitnessClub.Desktop.Views"
+        Title="FitnessClub — рабочее место администратора" Width="1180" Height="740"
+        MinWidth="980" MinHeight="620" WindowStartupLocation="CenterScreen"
+        Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}">
+    <Window.Resources>
+        <DataTemplate DataType="{x:Type vm:DashboardViewModel}"><v:DashboardView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:CustomersViewModel}"><v:CustomersView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:MembershipsViewModel}"><v:MembershipsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:VisitsViewModel}"><v:VisitsView /></DataTemplate>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="220" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border Background="{StaticResource SidebarBrush}">
+            <DockPanel Margin="0,16,0,16">
+                <StackPanel DockPanel.Dock="Top" Margin="22,10,22,28">
+                    <TextBlock Margin="0,0,0,0" FontSize="20" FontWeight="Bold" Foreground="White">
+                        <Run Text="FITNESS" /><Run Text="CLUB" Foreground="{StaticResource AccentBrush}" />
+                    </TextBlock>
+                    <TextBlock Text="рабочее место администратора" FontSize="11" Foreground="#8D97A5" Margin="0,2,0,0" />
+                    <Border Height="1" Background="#323B47" Margin="0,18,0,0" />
+                </StackPanel>
+
+                <TextBlock DockPanel.Dock="Bottom" Text="v1.0 · курсовой проект" FontSize="11" Foreground="#8D97A5" Margin="22,0,0,0" />
+
+                <StackPanel>
+                    <RadioButton Style="{StaticResource NavButton}" GroupName="nav" IsChecked="True" Content="Обзор"
+                                 Command="{Binding NavigateCommand}" CommandParameter="0" />
+                    <RadioButton Style="{StaticResource NavButton}" GroupName="nav" Content="Клиенты"
+                                 Command="{Binding NavigateCommand}" CommandParameter="1" />
+                    <RadioButton Style="{StaticResource NavButton}" GroupName="nav" Content="Абонементы"
+                                 Command="{Binding NavigateCommand}" CommandParameter="2" />
+                    <RadioButton Style="{StaticResource NavButton}" GroupName="nav" Content="Посещения"
+                                 Command="{Binding NavigateCommand}" CommandParameter="3" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <ContentControl Grid.Column="1" Content="{Binding Current}" Margin="28" />
+    </Grid>
+</Window>
