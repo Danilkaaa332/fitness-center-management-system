@@ -1,5 +1,9 @@
-Debug/
+bin/
 obj/
+Debug/
+Release/
+TestResults/
+
 .vs/
 *.user
 *.suo
@@ -7,3 +11,8 @@ obj/
 *.tmp
 Thumbs.db
 desktop.ini
+
+.env
+.env.*
+!.env.example
+*.dump
