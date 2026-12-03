@@ -1,0 +1,62 @@
+name: fitnessclub-copy
+services:
+  credentials:
+    image: postgres:17
+    entrypoint: ["/bin/sh", "/opt/fitness/credentials.sh"]
+    volumes:
+      - copy_credentials:/run/fitness
+      - ./docker/credentials.sh:/opt/fitness/credentials.sh:ro
+    restart: "no"
+
+  copy-db:
+    image: postgres:17
+    ports:
+      - "127.0.0.1:${FITNESS_DB_HOST_PORT:-0}:5432"
+    environment:
+      POSTGRES_DB: fitnessclub
+      POSTGRES_USER: fitnessclub
+      POSTGRES_PASSWORD_FILE: /run/fitness/postgres
+      TZ: Europe/Moscow
+    volumes:
+      - copy_data:/var/lib/postgresql/data
+      - copy_credentials:/run/fitness:ro
+    depends_on:
+      credentials:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U fitnessclub -d fitnessclub"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    restart: unless-stopped
+
+  copy-api:
+    build:
+      context: .
+      dockerfile: FitnessClub.Api/Dockerfile
+    environment:
+      ConnectionStrings__FitnessClub: ""
+      POSTGRES_HOST: copy-db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: fitnessclub
+      POSTGRES_USER: fitnessclub
+      POSTGRES_PASSWORD_FILE: /run/fitness/postgres
+      FITNESS_ADMIN_PASSWORD_FILE: /run/fitness/admin
+      FITNESS_LOCAL_ADMIN_SETUP: "1"
+      FITNESS_SNAPSHOT_FILE: /opt/fitness/data/example.jsonl
+      TZ: Europe/Moscow
+    ports:
+      - target: 8080
+        host_ip: 127.0.0.1
+        protocol: tcp
+    volumes:
+      - copy_credentials:/run/fitness:ro
+      - ./data:/opt/fitness/data:ro
+    depends_on:
+      copy-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  copy_data:
+  copy_credentials:
