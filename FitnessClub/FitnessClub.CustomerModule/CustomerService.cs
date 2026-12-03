@@ -19,8 +19,8 @@ public class CustomerService
         ArgumentNullException.ThrowIfNull(request);
         Validate(request.FullName, request.Phone, request.BirthDate);
 
-        var customer = new CustomerDto(Guid.NewGuid(), request.FullName.Trim(), request.Phone.Trim(), request.BirthDate.Date);
-        _repository.SaveCustomer(customer, create: true);
+        var customer = new CustomerDto(request.RequestId is { } key && key != Guid.Empty ? key : Guid.NewGuid(), request.FullName.Trim(), request.Phone.Trim(), request.BirthDate.Date);
+        customer = _repository.SaveCustomer(customer, create: true);
         _logger.LogInformation("Клиент {CustomerId} создан", customer.Id);
         return customer;
     }
@@ -30,8 +30,9 @@ public class CustomerService
         ArgumentNullException.ThrowIfNull(request);
         Validate(request.FullName, request.Phone, request.BirthDate);
 
-        if (_repository.GetCustomer(id) is null) return null;
-        var updated = new CustomerDto(id, request.FullName.Trim(), request.Phone.Trim(), request.BirthDate.Date);
+        if (_repository.GetCustomer(id) is not { } current) return null;
+        if (request.Version is null) throw new ArgumentException("Не указана версия карточки. Обновите данные.");
+        var updated = current with { FullName = request.FullName.Trim(), Phone = request.Phone.Trim(), BirthDate = request.BirthDate.Date, Version = request.Version.Value };
         return _repository.SaveCustomer(updated, create: false);
     }
 
@@ -43,9 +44,9 @@ public class CustomerService
     {
         if (string.IsNullOrWhiteSpace(fullName))
             throw new ArgumentException("ФИО не может быть пустым.", nameof(fullName));
-        if (string.IsNullOrWhiteSpace(phone))
-            throw new ArgumentException("Телефон не может быть пустым.", nameof(phone));
-        if (birthDate.Date > DateTime.Today)
+        ClubRules.ValidatePhone(phone);
+        if (birthDate == default) throw new ArgumentException("Укажите дату рождения.");
+        if (birthDate.Date > ClubRules.Today)
             throw new ArgumentOutOfRangeException(nameof(birthDate), "Дата рождения не может быть в будущем.");
     }
 }

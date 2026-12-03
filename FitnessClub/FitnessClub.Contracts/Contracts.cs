@@ -1,4 +1,6 @@
-﻿namespace FitnessClub.Contracts;
+using System.Text.Json.Serialization;
+
+namespace FitnessClub.Contracts;
 
 public static class MembershipStatuses
 {
@@ -19,6 +21,9 @@ public static class FitnessErrorCodes
     public const string MembershipNotFound = "MEMBERSHIP_NOT_FOUND";
     public const string MembershipBlocked = "MEMBERSHIP_BLOCKED";
     public const string MembershipExpired = "MEMBERSHIP_EXPIRED";
+    public const string CustomerBlocked = "CUSTOMER_BLOCKED";
+    public const string VisitBeforeBirth = "VISIT_BEFORE_BIRTH";
+    public const string FutureVisit = "FUTURE_VISIT";
     public const string DuplicateVisit = "DUPLICATE_VISIT";
 }
 
@@ -36,15 +41,20 @@ public record CustomerDto(
     Guid Id,
     string FullName,
     string Phone,
-    DateTime BirthDate
-);
+    [property: JsonConverter(typeof(CalendarDateConverter))] DateTime BirthDate,
+    string Status = CustomerStatuses.Active,
+    long Version = 1
+)
+{
+    [JsonIgnore] public string StatusText => Status == CustomerStatuses.Blocked ? "Заблокирован" : "Активен";
+}
 
 public record MembershipDto(
     Guid Id,
     Guid CustomerId,
     string Type,
-    DateTime StartDate,
-    DateTime EndDate,
+    [property: JsonConverter(typeof(CalendarDateConverter))] DateTime StartDate,
+    [property: JsonConverter(typeof(CalendarDateConverter))] DateTime EndDate,
     decimal Price,
     string Status
 );
@@ -52,7 +62,8 @@ public record MembershipDto(
 public record RegisterVisitRequest(
     Guid CustomerId,
     Guid MembershipId,
-    DateTime VisitDate
+    [property: JsonConverter(typeof(VisitTimeConverter))] DateTime VisitDate,
+    long? Version = null
 );
 
 public record MembershipCheckRequest(
@@ -70,7 +81,8 @@ public record VisitDto(
     Guid CustomerId,
     Guid MembershipId,
     DateTime VisitDate,
-    string Status
+    string Status,
+    long Version = 1
 );
 
 
@@ -80,20 +92,13 @@ public static class CustomerStatuses
     public const string Blocked = "Blocked";
 }
 
-public record CreateCustomerRequest(string FullName, string Phone, DateTime BirthDate);
-
-public record CreateMembershipRequest(
-    Guid CustomerId,
-    string Type,
-    DateTime StartDate,
-    int DurationDays,
-    decimal Price
-);
+public record CreateCustomerRequest(string FullName, string Phone,
+    [property: JsonConverter(typeof(CalendarDateConverter))] DateTime BirthDate, Guid? RequestId = null, long? Version = null);
 
 public record SummaryReportDto(
     int CustomersTotal,
     int ActiveMemberships,
     int VisitsTotal,
     int VisitsToday,
-    decimal RevenueTotal
+    decimal? RevenueTotal
 );
