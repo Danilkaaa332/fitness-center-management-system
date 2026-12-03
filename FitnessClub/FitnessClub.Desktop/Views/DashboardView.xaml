@@ -3,12 +3,13 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:v="clr-namespace:FitnessClub.Desktop.Views"
              xmlns:conv="clr-namespace:FitnessClub.Desktop.Converters">
-    <DockPanel>
+    <UserControl.Resources><BooleanToVisibilityConverter x:Key="ShowIf"/></UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,22">
             <TextBlock Text="Обзор" Style="{StaticResource H1}" />
             <TextBlock Text="{Binding Today}" Style="{StaticResource Muted}" Margin="0,4,0,0" />
         </StackPanel>
-        <v:MessageBar DockPanel.Dock="Top" />
+        <v:MessageBar />
         <UniformGrid Columns="3" Rows="2" VerticalAlignment="Top" DataContext="{Binding}">
             <Border Style="{StaticResource Card}" Margin="0,0,14,14">
                 <StackPanel>
@@ -35,14 +36,41 @@
                     <TextBlock Text="{Binding Summary.VisitsTotal, FallbackValue=—}" FontSize="34" FontWeight="SemiBold" Margin="0,8,0,0" />
                 </StackPanel>
             </Border>
-            <Border Style="{StaticResource Card}" Margin="0,0,0,0" Grid.ColumnSpan="2">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,0" Visibility="{Binding IsAdmin,Converter={StaticResource ShowIf}}">
                 <Border.Background><SolidColorBrush Color="#D9480F" /></Border.Background>
                 <StackPanel>
                     <TextBlock Text="Выручка по абонементам" Foreground="#FFE3D6" FontSize="12" />
-                    <TextBlock Text="{Binding Summary.RevenueTotal, StringFormat={}{0:N0} руб., FallbackValue=—}"
+                    <TextBlock Text="{Binding Summary.RevenueTotal, StringFormat={}{0:N2} руб., FallbackValue=—}"
                                FontSize="34" FontWeight="SemiBold" Foreground="White" Margin="0,8,0,0" />
                 </StackPanel>
             </Border>
         </UniformGrid>
-    </DockPanel>
+        <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+            <StackPanel>
+                <TextBlock Text="Отчёт за период" FontWeight="SemiBold" FontSize="17" Margin="0,0,0,10"/>
+                <WrapPanel><TextBlock Text="С" VerticalAlignment="Center"/><DatePicker Foreground="{StaticResource TextBrush}" SelectedDate="{Binding From}" Width="138" Margin="8,0,12,0"/>
+                    <TextBlock Text="По" VerticalAlignment="Center"/><DatePicker Foreground="{StaticResource TextBrush}" SelectedDate="{Binding To}" Width="138" Margin="8,0,12,0"/>
+                    <Button Content="Сформировать" Style="{StaticResource PrimaryButton}" Command="{Binding ReportCommand}"/></WrapPanel>
+                <TextBlock Margin="0,12,0,0" Text="{Binding Period.MembershipsSold,StringFormat=Продано абонементов — {0}}"/>
+                <TextBlock Text="{Binding Period.Visits,StringFormat=Посещений — {0}}"/>
+                <StackPanel Visibility="{Binding IsAdmin,Converter={StaticResource ShowIf}}">
+                    <TextBlock Text="{Binding Period.Sales,StringFormat=Продажи — {0:N2} ₽}"/>
+                    <TextBlock Text="{Binding Period.Refunds,StringFormat=Возвраты — {0:N2} ₽}"/>
+                    <TextBlock Text="{Binding Period.NetRevenue,StringFormat=Выручка за вычетом возвратов — {0:N2} ₽}" FontWeight="SemiBold"/>
+                </StackPanel>
+                <TextBlock Text="{Binding Period.SalesWithoutDate,StringFormat=Продажи без даты — {0}}" Margin="0,8,0,0" TextWrapping="Wrap"
+                           ToolTip="Старые продажи без сохранённой даты оформления. Они не включаются в отчёт за выбранный период.">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Period.SalesWithoutDate, FallbackValue=0}" Value="0">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </Border>
+    </StackPanel></ScrollViewer>
 </UserControl>

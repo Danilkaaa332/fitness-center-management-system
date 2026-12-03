@@ -1,132 +1,201 @@
 using FitnessClub.Contracts;
 using Npgsql;
-using NpgsqlTypes;
 
 namespace FitnessClub.Persistence;
 
-public sealed class PostgresFitnessRepository(NpgsqlDataSource source) : IFitnessRepository
+public sealed partial class PostgresFitnessRepository(NpgsqlDataSource source, Func<StaffDto?> currentStaff) : IFitnessRepository
 {
-    private NpgsqlCommand Command(string sql, params object[] args)
-    {
-        var cmd = source.CreateCommand(sql);
-        foreach (var arg in args) cmd.Parameters.AddWithValue(arg);
-        return cmd;
-    }
-    private static CustomerDto Customer(NpgsqlDataReader r) => new(r.GetGuid(0), r.GetString(1), r.GetString(2), r.GetDateTime(3));
-    private static MembershipDto Membership(NpgsqlDataReader r) => new(r.GetGuid(0), r.GetGuid(1), r.GetString(2), r.GetDateTime(3), r.GetDateTime(4), r.GetDecimal(5), r.GetString(6));
-    private static VisitDto Visit(NpgsqlDataReader r) => new(r.GetGuid(0), r.GetGuid(1), r.GetGuid(2), r.GetDateTime(3), r.GetString(4));
-    private static DateTime Local(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Unspecified);
-    private static void Date(NpgsqlCommand cmd, DateTime value) => cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = Local(value.Date) });
+    private const string CustomerColumns = "id,full_name,phone,birth_date,status,version";
+    private const string MemberColumns = "id,customer_id,type,start_date,end_date,price,status";
+    private const string VisitColumns = "id,customer_id,membership_id,visit_date,status,version";
 
-    public CustomerDto SaveCustomer(CustomerDto c, bool create)
+    private static CustomerDto Customer(NpgsqlDataReader r) =>
+        new(r.GetGuid(0), r.GetString(1), r.GetString(2), r.GetDateTime(3), r.GetString(4), r.GetInt64(5));
+    private static MembershipDto Membership(NpgsqlDataReader r) =>
+        new(r.GetGuid(0), r.GetGuid(1), r.GetString(2), r.GetDateTime(3), r.GetDateTime(4), r.GetDecimal(5), r.GetString(6));
+    private static VisitDto Visit(NpgsqlDataReader r) =>
+        new(r.GetGuid(0), r.GetGuid(1), r.GetGuid(2), r.GetDateTime(3), r.GetString(4), r.GetInt64(5));
+
+    private static NpgsqlCommand Command(NpgsqlConnection connection, NpgsqlTransaction? tx, string sql, params object[] args)
     {
-        using var cmd = Command(create
-            ? "INSERT INTO customers(id, full_name, phone, birth_date) VALUES ($1,$2,$3,$4)"
-            : "UPDATE customers SET full_name=$2, phone=$3, birth_date=$4 WHERE id=$1", c.Id, c.FullName, c.Phone);
-        Date(cmd, c.BirthDate);
-        if (cmd.ExecuteNonQuery() == 0) throw new DataConflictException("Клиент уже удалён.");
-        return c;
+        var command = new NpgsqlCommand(sql, connection, tx);
+        foreach (var value in args) command.Parameters.AddWithValue(value);
+        return command;
     }
-    public CustomerDto? GetCustomer(Guid id)
+
+    private static T? One<T>(NpgsqlCommand command, Func<NpgsqlDataReader, T> map) where T : class
     {
-        using var cmd = Command("SELECT id,full_name,phone,birth_date FROM customers WHERE id=$1", id);
-        using var r = cmd.ExecuteReader();
-        return r.Read() ? Customer(r) : null;
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? map(reader) : null;
     }
-    public IReadOnlyList<CustomerDto> SearchCustomers(string? query)
+
+    private List<T> List<T>(string sql, Func<NpgsqlDataReader, T> map, params object[] args)
     {
-        using var cmd = Command("""
-            SELECT id,full_name,phone,birth_date FROM customers
-            WHERE strpos(lower(full_name),lower($1)) > 0 OR strpos(lower(phone),lower($1)) > 0
-            ORDER BY full_name,id
-            """, query?.Trim() ?? "");
-        using var r = cmd.ExecuteReader();
-        var result = new List<CustomerDto>();
-        while (r.Read()) result.Add(Customer(r));
+        using var connection = source.OpenConnection();
+        using var command = Command(connection, null, sql, args);
+        using var reader = command.ExecuteReader();
+        var rows = new List<T>();
+        while (reader.Read()) rows.Add(map(reader));
+        return rows;
+    }
+
+    private T? Find<T>(string sql, Func<NpgsqlDataReader, T> map, params object[] args) where T : class
+    {
+        using var connection = source.OpenConnection();
+        using var command = Command(connection, null, sql, args);
+        return One(command, map);
+    }
+
+    private T Write<T>(Func<NpgsqlConnection, NpgsqlTransaction, T> action)
+    {
+        using var connection = source.OpenConnection();
+        using var tx = connection.BeginTransaction();
+        using var actor = ActorCommand(connection, tx);
+        actor.ExecuteNonQuery();
+        var result = action(connection, tx);
+        tx.Commit();
         return result;
     }
-    public bool DeleteCustomer(Guid id)
-    {
-        using var cmd = Command(
-            "DELETE FROM customers WHERE id=$1", id);
 
-        try
-        {
-            return cmd.ExecuteNonQuery() > 0;
-        }
-        catch (PostgresException ex)
-            when (ex.SqlState is "23503" or "23001")
-        {
-            throw new DataConflictException(
-                "Нельзя удалить клиента с абонементами или посещениями");
-        }
-    }
-    public void AddMembership(MembershipDto m)
+    private NpgsqlCommand ActorCommand(NpgsqlConnection connection, NpgsqlTransaction tx)
     {
-        using var cmd = Command("INSERT INTO memberships(id,customer_id,type,start_date,end_date,price,status) VALUES ($1,$2,$3,$4,$5,$6,$7)", m.Id,m.CustomerId,m.Type);
-        Date(cmd,m.StartDate); Date(cmd,m.EndDate);
-        cmd.Parameters.AddWithValue(m.Price); cmd.Parameters.AddWithValue(m.Status);
-        try { cmd.ExecuteNonQuery(); }
-        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation)
-        { throw new DataConflictException("Клиент не существует или уже удалён."); }
+        var staff = currentStaff();
+        return Command(connection, tx, "SELECT set_config('fitness.actor_id',$1,true), set_config('fitness.actor_login',$2,true)",
+            staff?.Id.ToString() ?? "", staff?.Login ?? "Система");
     }
-    public MembershipDto? GetMembership(Guid id)
+
+    public CustomerDto SaveCustomer(CustomerDto customer, bool create) => Write((connection, tx) =>
     {
-        using var cmd = Command("SELECT id,customer_id,type,start_date,end_date,price,status FROM memberships WHERE id=$1", id);
-        using var r = cmd.ExecuteReader();
-        return r.Read() ? Membership(r) : null;
+        var birth = DateOnly.FromDateTime(customer.BirthDate);
+        if (create)
+        {
+            LockRequest(connection, tx, customer.Id);
+            using var prior = Command(connection, tx, "SELECT full_name,phone,birth_date FROM customer_requests WHERE id=$1", customer.Id);
+            bool replay;
+            using (var r = prior.ExecuteReader())
+            {
+                replay = r.Read();
+                if (replay && (r.GetString(0) != customer.FullName || r.GetString(1) != customer.Phone || r.GetFieldValue<DateOnly>(2) != birth))
+                    throw new DataConflictException("Номер операции уже использован для другой карточки.");
+            }
+            if (replay)
+            {
+                using var existing = Command(connection, tx, "SELECT " + CustomerColumns + " FROM customers WHERE id=$1", customer.Id);
+                return One(existing, Customer)!;
+            }
+            using var insert = Command(connection, tx, "INSERT INTO customers(id,full_name,phone,birth_date) VALUES ($1,$2,$3,$4) RETURNING " + CustomerColumns, customer.Id, customer.FullName, customer.Phone, birth);
+            var saved = One(insert, Customer)!;
+            using var record = Command(connection, tx, "INSERT INTO customer_requests(id,customer_id,full_name,phone,birth_date) VALUES ($1,$1,$2,$3,$4)", customer.Id, customer.FullName, customer.Phone, birth);
+            record.ExecuteNonQuery();
+            return saved;
+        }
+        using var lockRow = Command(connection, tx, "SELECT " + CustomerColumns + " FROM customers WHERE id=$1 AND archived_at IS NULL FOR UPDATE", customer.Id);
+        var current = One(lockRow, Customer) ?? throw new MissingRecordException("Клиент уже удалён.");
+        if (current.Version != customer.Version) throw new DataConflictException("Карточка изменена другим сотрудником. Обновите данные и повторите правку.");
+        using var history = Command(connection, tx, "SELECT EXISTS(SELECT 1 FROM memberships WHERE customer_id=$1 AND start_date<$2) OR EXISTS(SELECT 1 FROM visits WHERE customer_id=$1 AND visit_date::date<$2)", customer.Id, birth);
+        if (birth != DateOnly.FromDateTime(current.BirthDate) && (bool)history.ExecuteScalar()!) throw new DataConflictException("Дата рождения позже существующего абонемента или посещения.");
+        using var cmd = Command(connection, tx, "UPDATE customers SET full_name=$2,phone=$3,birth_date=$4 WHERE id=$1 RETURNING " + CustomerColumns, customer.Id, customer.FullName, customer.Phone, birth);
+        return One(cmd, Customer)!;
+    });
+
+    public Guid DatabaseId()
+    {
+        using var cmd = source.CreateCommand("SELECT id FROM club_instance");
+        return (Guid)cmd.ExecuteScalar()!;
     }
+
+    public CustomerDto? GetCustomer(Guid id) => Find("SELECT " + CustomerColumns + " FROM customers WHERE id=$1 AND archived_at IS NULL", Customer, id);
+
+    public IReadOnlyList<CustomerDto> SearchCustomers(string? query) => FindCustomers(query, false);
+
+    public IReadOnlyList<CustomerDto> FindCustomers(string? query, bool archived)
+    {
+        var q = query?.Trim() ?? "";
+        var phone = q.All(c => char.IsAsciiDigit(c) || " +()-".Contains(c)) ? ClubRules.PhoneDigits(q) : "";
+        if (phone.Length == 11 && phone.StartsWith('8')) phone = "7" + phone[1..];
+        return List("SELECT " + CustomerColumns + """
+             FROM customers WHERE (archived_at IS NOT NULL)=$3 AND (strpos(lower(full_name),lower($1))>0 OR strpos(lower(phone),lower($1))>0
+               OR ($2 <> '' AND strpos(regexp_replace(regexp_replace(phone,'[^0-9]','','g'),'^8([0-9]{10})$','7\1'),$2)>0))
+             ORDER BY full_name,id
+            """, Customer, q, phone, archived);
+    }
+
+    public bool DeleteCustomer(Guid id) => Write((c, t) =>
+    {
+        using var entry = Command(c, t, "SELECT id FROM customers WHERE id=$1 AND archived_at IS NULL FOR UPDATE", id);
+        if (entry.ExecuteScalar() is null) return false;
+        using var history = Command(c, t, """
+            SELECT EXISTS(SELECT 1 FROM memberships WHERE customer_id=$1 AND status IN ('Active','Frozen') AND end_date >= $2)
+            """, id, DateOnly.FromDateTime(ClubRules.Today));
+        if ((bool)history.ExecuteScalar()!) throw new DataConflictException("Нельзя перенести в архив клиента с действующим, будущим или замороженным абонементом.");
+        using var archive = Command(c, t, "UPDATE customers SET archived_at=now() WHERE id=$1", id);
+        return archive.ExecuteNonQuery() == 1;
+    });
+
+    public CustomerDto RestoreCustomer(Guid id) => Write((c, t) =>
+    {
+        using var cmd = Command(c, t, "UPDATE customers SET archived_at=NULL WHERE id=$1 AND archived_at IS NOT NULL RETURNING " + CustomerColumns, id);
+        return One(cmd, Customer) ?? throw new MissingRecordException("Карточка не найдена в архиве.");
+    });
+
+    public CustomerDto SetCustomerStatus(Guid id, bool blocked) => Write((c, t) =>
+    {
+        using var cmd = Command(c, t, "UPDATE customers SET status=$2 WHERE id=$1 AND archived_at IS NULL RETURNING " + CustomerColumns,
+            id, blocked ? CustomerStatuses.Blocked : CustomerStatuses.Active);
+        return One(cmd, Customer) ?? throw new MissingRecordException("Клиент не найден.");
+    });
+
+    public void AddMembership(MembershipDto m) => Write((c, t) =>
+    {
+        EnsureCustomerActive(c, t, m.CustomerId, m.StartDate);
+        using var cmd = Command(c, t, "INSERT INTO memberships(id,customer_id,type,start_date,end_date,price,status) VALUES ($1,$2,$3,$4,$5,$6,$7)",
+            m.Id, m.CustomerId, m.Type, DateOnly.FromDateTime(m.StartDate), DateOnly.FromDateTime(m.EndDate), m.Price, m.Status);
+        return cmd.ExecuteNonQuery();
+    });
+
+    private static void EnsureCustomerActive(NpgsqlConnection c, NpgsqlTransaction t, Guid id, DateTime start)
+    {
+        using var cmd = Command(c, t, "SELECT " + CustomerColumns + " FROM customers WHERE id=$1 AND archived_at IS NULL FOR SHARE", id);
+        var customer = One(cmd, Customer) ?? throw new MissingRecordException("Клиент не найден.");
+        if (customer.Status != CustomerStatuses.Active) throw new DataConflictException("Клиент заблокирован.");
+        if (start.Date < customer.BirthDate.Date) throw new ArgumentException("Дата начала раньше даты рождения клиента.");
+    }
+
+    public MembershipDto? GetMembership(Guid id) => Find("SELECT " + MemberColumns + " FROM memberships WHERE id=$1", Membership, id);
     public IReadOnlyList<MembershipDto> GetMemberships(Guid? customerId = null)
     {
-        using var cmd = customerId.HasValue
-            ? Command("SELECT id,customer_id,type,start_date,end_date,price,status FROM memberships WHERE customer_id=$1 ORDER BY start_date DESC,id", customerId.Value)
-            : Command("SELECT id,customer_id,type,start_date,end_date,price,status FROM memberships ORDER BY start_date DESC,id");
-        using var r = cmd.ExecuteReader();
-        var result = new List<MembershipDto>();
-        while (r.Read()) result.Add(Membership(r));
-        return result;
+        var sql = "SELECT " + MemberColumns + " FROM memberships";
+        const string order = " ORDER BY start_date DESC,id";
+        return customerId is Guid id ? List(sql + " WHERE customer_id=$1" + order, Membership, id) : List(sql + order, Membership);
     }
-    public bool CancelMembership(Guid id)
+    public bool CancelMembership(Guid id) => Write((c, t) =>
     {
-        using var cmd = Command("UPDATE memberships SET status='Blocked' WHERE id=$1", id);
-        return cmd.ExecuteNonQuery() > 0;
-    }
-    public IReadOnlyList<VisitDto> GetVisits()
+        using var cmd = Command(c, t, "UPDATE memberships SET previous_status=CASE WHEN status='Blocked' THEN previous_status ELSE status END,status='Blocked' WHERE id=$1", id);
+        return cmd.ExecuteNonQuery() == 1;
+    });
+
+    public IReadOnlyList<VisitDto> GetVisits() => List("SELECT " + VisitColumns + " FROM visits ORDER BY visit_date DESC,id", Visit);
+    public VisitDto? GetVisit(Guid id) => Find("SELECT " + VisitColumns + " FROM visits WHERE id=$1", Visit, id);
+
+    public MembershipDto RestoreMembership(Guid id) => Write((c, t) =>
     {
-        using var cmd = Command("SELECT id,customer_id,membership_id,visit_date,status FROM visits ORDER BY visit_date DESC,id");
-        using var r = cmd.ExecuteReader();
-        var result = new List<VisitDto>();
-        while (r.Read()) result.Add(Visit(r));
-        return result;
-    }
-    public async Task<RegisterVisitResult> AddVisitAsync(RegisterVisitRequest request, CancellationToken ct)
-    {
-        await using var connection = await source.OpenConnectionAsync(ct);
-        await using var transaction = await connection.BeginTransactionAsync(ct);
-        await using var check = new NpgsqlCommand("SELECT id,customer_id,type,start_date,end_date,price,status FROM memberships WHERE id=$1 FOR UPDATE", connection, transaction);
-        check.Parameters.AddWithValue(request.MembershipId);
-        MembershipDto? m;
-        await using (var r = await check.ExecuteReaderAsync(ct))
-            m = await r.ReadAsync(ct) ? Membership(r) : null;
-        if (m is null) return new(false, FitnessErrorCodes.MembershipNotFound);
-        if (m.CustomerId != request.CustomerId) return new(false, FitnessErrorCodes.InvalidRequest);
-        if (m.Status != MembershipStatuses.Active) return new(false, FitnessErrorCodes.MembershipBlocked);
-        if (request.VisitDate.Date < m.StartDate.Date || request.VisitDate.Date > m.EndDate.Date)
-            return new(false, FitnessErrorCodes.MembershipExpired);
-        var visit = new VisitDto(Guid.NewGuid(), request.CustomerId, request.MembershipId, Local(request.VisitDate), VisitStatuses.Registered);
-        await using var insert = new NpgsqlCommand("INSERT INTO visits(id,customer_id,membership_id,visit_date,status) VALUES ($1,$2,$3,$4,$5)", connection, transaction);
-        insert.Parameters.AddWithValue(visit.Id);
-        insert.Parameters.AddWithValue(visit.CustomerId);
-        insert.Parameters.AddWithValue(visit.MembershipId);
-        insert.Parameters.AddWithValue(NpgsqlDbType.Timestamp, visit.VisitDate);
-        insert.Parameters.AddWithValue(visit.Status);
-        try
+        using var owner = Command(c, t, "SELECT c.id FROM customers c JOIN memberships m ON m.customer_id=c.id WHERE m.id=$1 AND c.archived_at IS NULL FOR SHARE OF c", id);
+        if (owner.ExecuteScalar() is null)
         {
-            await insert.ExecuteNonQueryAsync(ct);
-            await transaction.CommitAsync(ct);
-            return new(true, null, visit);
+            using var checkOwner = Command(c, t, "SELECT 1 FROM memberships WHERE id=$1", id);
+            if (checkOwner.ExecuteScalar() is null) throw new MissingRecordException("Абонемент не найден.");
+            throw new DataConflictException("Сначала восстановите карточку клиента из архива.");
         }
-        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation && ex.ConstraintName == "ux_visits_customer_day")
-        { return new(false, FitnessErrorCodes.DuplicateVisit); }
-    }
+        using var locked = Command(c, t, "SELECT id FROM memberships WHERE id=$1 FOR UPDATE", id);
+        locked.ExecuteScalar();
+        using var cmd = Command(c, t, """
+            UPDATE memberships SET status=CASE WHEN status='Frozen' THEN 'Active' ELSE coalesce(previous_status,'Active') END,previous_status=NULL
+            WHERE id=$1 AND status IN ('Blocked','Frozen') AND NOT EXISTS (SELECT 1 FROM refunds WHERE membership_id=$1 GROUP BY membership_id HAVING sum(amount)>=memberships.price) RETURNING
+            """ + " " + MemberColumns, id);
+        var membership = One(cmd, Membership);
+        if (membership != null) return membership;
+        using var exists = Command(c, t, "SELECT 1 FROM memberships WHERE id=$1", id);
+        if (exists.ExecuteScalar() == null) throw new MissingRecordException("Абонемент не найден.");
+        throw new DataConflictException("Абонемент уже действует или полностью оплачен возвратом.");
+    });
 }

@@ -1,0 +1,20 @@
+<Window x:Class="FitnessClub.Desktop.Views.LoginWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="FitnessClub · Вход" SizeToContent="Height"
+        Width="410" ResizeMode="NoResize" WindowStartupLocation="CenterScreen">
+    <StackPanel Margin="26">
+        <TextBlock x:Name="Heading" Text="Вход сотрудника" Style="{StaticResource H1}" Margin="0,0,0,16" TextWrapping="Wrap"/>
+        <TextBlock x:Name="SetupHint" Visibility="Collapsed" Text="Придумайте пароль администратора (не менее 12 символов). Запомните его: он понадобится для следующих входов." TextWrapping="Wrap" Margin="0,0,0,12"/>
+        <StackPanel x:Name="Fields">
+            <TextBlock Text="Логин" Style="{StaticResource FieldLabel}"/>
+            <TextBox Foreground="{StaticResource TextBrush}" x:Name="Login"/>
+            <TextBlock Text="Пароль" Style="{StaticResource FieldLabel}"/>
+            <PasswordBox Foreground="{StaticResource TextBrush}" x:Name="Secret"/>
+            <StackPanel x:Name="ConfirmPanel" Visibility="Collapsed">
+                <TextBlock Text="Повторите пароль" Style="{StaticResource FieldLabel}"/>
+                <PasswordBox Foreground="{StaticResource TextBrush}" x:Name="ConfirmSecret"/>
+            </StackPanel>
+        </StackPanel>
+        <TextBlock x:Name="Feedback" TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}" Margin="0,0,0,10"/>
+        <Button x:Name="Submit" Content="Войти" IsDefault="True" Style="{StaticResource PrimaryButton}" Click="Submit_Click" Margin="0"/>
+    </StackPanel>
+</Window>

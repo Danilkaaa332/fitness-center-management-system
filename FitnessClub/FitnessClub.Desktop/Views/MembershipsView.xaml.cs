@@ -4,5 +4,9 @@ namespace FitnessClub.Desktop.Views;
 
 public partial class MembershipsView : UserControl
 {
-    public MembershipsView() => InitializeComponent();
+    public MembershipsView()
+    {
+        InitializeComponent();
+        MembershipGrid.RowHeight = double.NaN;
+    }
 }

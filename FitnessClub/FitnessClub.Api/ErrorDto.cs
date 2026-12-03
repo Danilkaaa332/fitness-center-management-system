@@ -12,6 +12,9 @@ public static class ErrorMessages
         FitnessErrorCodes.MembershipBlocked => "Абонемент заблокирован или отменён.",
         FitnessErrorCodes.MembershipExpired => "Срок действия абонемента истёк или ещё не начался.",
         FitnessErrorCodes.DuplicateVisit => "Посещение на эту дату уже зарегистрировано.",
+        FitnessErrorCodes.CustomerBlocked => "Клиент заблокирован.",
+        FitnessErrorCodes.VisitBeforeBirth => "Дата посещения раньше даты рождения клиента.",
+        FitnessErrorCodes.FutureVisit => "Нельзя отметить посещение на будущую дату.",
         _ => "Некорректный запрос."
     };
 }

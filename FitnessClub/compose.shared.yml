@@ -1,0 +1,15 @@
+# Дополнительная конфигурация общего сервера для docker-compose.yml.
+services:
+  api:
+    environment:
+      FITNESS_TLS_STORE: /var/lib/fitnessclub/tls
+      POSTGRES_HOST: ${FITNESS_DB_HOST:-db}
+      POSTGRES_PORT: "${FITNESS_DB_PORT:-5432}"
+      POSTGRES_DB: ${FITNESS_DB_NAME:-fitnessclub}
+      POSTGRES_USER: ${FITNESS_DB_USER:-fitnessclub}
+    ports:
+      - "${FITNESS_BIND_ADDRESS:-0.0.0.0}:${FITNESS_SHARED_PORT:-5443}:8443"
+    volumes:
+      - club_tls:/var/lib/fitnessclub/tls
+volumes:
+  club_tls:

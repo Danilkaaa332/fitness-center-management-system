@@ -21,9 +21,12 @@ services:
       context: .
       dockerfile: FitnessClub.Api/Dockerfile
     ports:
-      - "127.0.0.1:5080:8080"
+      - "127.0.0.1:${FITNESS_LOCAL_API_PORT:-5080}:8080"
     environment:
-      ConnectionStrings__FitnessClub: "Host=db;Port=5432;Database=fitnessclub;Username=fitnessclub;Password=${POSTGRES_PASSWORD}"
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      FITNESS_ADMIN_PASSWORD: ${FITNESS_ADMIN_PASSWORD:-}
       TZ: Europe/Moscow
     depends_on:
       db:

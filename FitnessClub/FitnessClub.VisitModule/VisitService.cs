@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using FitnessClub.Contracts;
 using Microsoft.Extensions.Logging;
 
@@ -26,8 +25,42 @@ public class VisitService
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (request.CustomerId == Guid.Empty || request.MembershipId == Guid.Empty)
+        RegisterVisitResult result;
+        try
+        {
+            result = await ValidateAndSaveAsync(request, cancellationToken);
+        }
+        catch (MissingRecordException)
+        {
+            LogRejection(request, "NOT_FOUND");
+            throw;
+        }
+
+        if (result.Success && result.Visit is { } visit)
+        {
+            _logger.LogInformation(
+                "Зарегистрирован визит {VisitId} клиента {CustomerId} по абонементу {MembershipId} на {VisitDate:yyyy-MM-dd}.",
+                visit.Id, request.CustomerId, request.MembershipId, request.VisitDate);
+        }
+        else
+        {
+            LogRejection(request, result.ErrorCode);
+        }
+        return result;
+    }
+
+    private void LogRejection(RegisterVisitRequest request, string? errorCode) =>
+        _logger.LogWarning(
+            "Регистрация визита отклонена. Клиент {CustomerId}, абонемент {MembershipId}, дата {VisitDate:yyyy-MM-dd}, код {ErrorCode}.",
+            request.CustomerId, request.MembershipId, request.VisitDate, errorCode);
+
+    private async Task<RegisterVisitResult> ValidateAndSaveAsync(RegisterVisitRequest request, CancellationToken cancellationToken)
+    {
+        if (request.CustomerId == Guid.Empty || request.MembershipId == Guid.Empty || request.VisitDate == default)
             return new RegisterVisitResult(false, FitnessErrorCodes.InvalidRequest, null);
+
+        if (request.VisitDate.Date > ClubRules.Today)
+            return new RegisterVisitResult(false, FitnessErrorCodes.FutureVisit);
 
         var validation = await _membershipValidator.CheckValidityAsync(
             new MembershipCheckRequest(request.MembershipId, request.VisitDate),

@@ -3,10 +3,15 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:FitnessClub.Desktop.ViewModels"
         xmlns:v="clr-namespace:FitnessClub.Desktop.Views"
-        Title="FitnessClub — рабочее место администратора" Width="1180" Height="740"
+        Title="FitnessClub — рабочее место сотрудника" Width="1320" Height="760"
         MinWidth="980" MinHeight="620" WindowStartupLocation="CenterScreen"
         Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}">
+    <Window.InputBindings>
+        <KeyBinding Key="F5" Command="{Binding RefreshCommand}"/>
+    </Window.InputBindings>
     <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="ShowIf" />
+        <DataTemplate DataType="{x:Type vm:ManagementViewModel}"><v:ManagementView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:DashboardViewModel}"><v:DashboardView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:CustomersViewModel}"><v:CustomersView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:MembershipsViewModel}"><v:MembershipsView /></DataTemplate>
@@ -25,11 +30,15 @@
                     <TextBlock Margin="0,0,0,0" FontSize="20" FontWeight="Bold" Foreground="White">
                         <Run Text="FITNESS" /><Run Text="CLUB" Foreground="{StaticResource AccentBrush}" />
                     </TextBlock>
-                    <TextBlock Text="рабочее место администратора" FontSize="11" Foreground="#8D97A5" Margin="0,2,0,0" />
+                    <TextBlock Text="рабочее место сотрудника" FontSize="11" Foreground="#8D97A5" Margin="0,2,0,0" />
                     <Border Height="1" Background="#323B47" Margin="0,18,0,0" />
                 </StackPanel>
 
-                <TextBlock DockPanel.Dock="Bottom" Text="v1.0 · курсовой проект" FontSize="11" Foreground="#8D97A5" Margin="22,0,0,0" />
+                <StackPanel DockPanel.Dock="Bottom" Margin="18,0">
+                    <TextBlock Text="{Binding Login}" Foreground="White" Margin="0,0,0,6"/>
+                    <Button Content="Обновить данные (F5)" Style="{StaticResource GhostButton}" Command="{Binding RefreshCommand}" HorizontalAlignment="Stretch" Margin="0,0,0,6"/>
+                    <Button Content="Выйти" Style="{StaticResource GhostButton}" Click="Logout_Click" HorizontalAlignment="Stretch" Margin="0"/>
+                </StackPanel>
 
                 <StackPanel>
                     <RadioButton Style="{StaticResource NavButton}" GroupName="nav" IsChecked="True" Content="Обзор"
@@ -40,10 +49,11 @@
                                  Command="{Binding NavigateCommand}" CommandParameter="2" />
                     <RadioButton Style="{StaticResource NavButton}" GroupName="nav" Content="Посещения"
                                  Command="{Binding NavigateCommand}" CommandParameter="3" />
+                    <RadioButton Style="{StaticResource NavButton}" GroupName="nav" Content="Управление" Command="{Binding NavigateCommand}" CommandParameter="4" Visibility="{Binding IsAdmin, Converter={StaticResource ShowIf}}" />
                 </StackPanel>
             </DockPanel>
         </Border>
 
-        <ContentControl Grid.Column="1" Content="{Binding Current}" Margin="28" />
+        <ContentControl Grid.Column="1" Content="{Binding Current}" IsEnabled="{Binding Current.IsIdle}" Margin="28" />
     </Grid>
 </Window>
