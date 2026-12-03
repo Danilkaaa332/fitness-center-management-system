@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:v="clr-namespace:FitnessClub.Desktop.Views"
              xmlns:conv="clr-namespace:FitnessClub.Desktop.Converters">
+    <UserControl.Resources><BooleanToVisibilityConverter x:Key="ShowIf"/></UserControl.Resources>
     <DockPanel>
         <TextBlock DockPanel.Dock="Top" Text="Клиенты" Style="{StaticResource H1}" Margin="0,0,0,18" />
         <v:MessageBar DockPanel.Dock="Top" />
@@ -15,14 +16,16 @@
             <Border Style="{StaticResource Card}" Margin="0,0,16,0">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top">
+                        <Button DockPanel.Dock="Right" Content="{Binding ArchiveAction}" Command="{Binding ArchiveCommand}" Style="{StaticResource GhostButton}" Margin="6,0,0,10" ToolTip="Просмотр карточек, перенесённых в архив, и их восстановление"/>
                         <Button DockPanel.Dock="Right" Content="Найти" Style="{StaticResource GhostButton}"
                                 Margin="8,0,0,10" Command="{Binding SearchCommand}" />
-                        <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" ToolTip="ФИО или телефон" />
+                        <TextBox Foreground="{StaticResource TextBrush}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" ToolTip="ФИО или телефон" VerticalAlignment="Top" />
                     </DockPanel>
                     <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding Selected, Mode=TwoWay}">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="ФИО" Binding="{Binding FullName}" Width="*" MinWidth="125" />
                             <DataGridTextColumn Header="Телефон" Binding="{Binding Phone}" Width="140" />
+                            <DataGridTextColumn Header="Статус" Binding="{Binding StatusText}" Width="105" />
                             <DataGridTextColumn Header="Дата рождения" Binding="{Binding BirthDate, StringFormat=dd.MM.yyyy}" Width="125" />
                         </DataGrid.Columns>
                     </DataGrid>
@@ -30,20 +33,22 @@
             </Border>
 
             <Border Grid.Column="1" Style="{StaticResource Card}">
-                <StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
                     <TextBlock Text="{Binding FormTitle}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,16" />
-                    <TextBlock Text="ФИО" Style="{StaticResource Muted}" Margin="0,0,0,4" />
-                    <TextBox Text="{Binding FullName, UpdateSourceTrigger=PropertyChanged}" />
-                    <TextBlock Text="Телефон" Style="{StaticResource Muted}" Margin="0,0,0,4" />
-                    <TextBox Text="{Binding Phone, UpdateSourceTrigger=PropertyChanged}" />
-                    <TextBlock Text="Дата рождения" Style="{StaticResource Muted}" Margin="0,0,0,4" />
-                    <DatePicker SelectedDate="{Binding BirthDate}" />
-                    <WrapPanel Margin="0,10,0,0">
+                    <TextBlock Text="ФИО" Style="{StaticResource FieldLabel}" />
+                    <TextBox Foreground="{StaticResource TextBrush}" IsEnabled="{Binding CanEdit}" Text="{Binding FullName, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Text="Телефон" Style="{StaticResource FieldLabel}" />
+                    <TextBox Foreground="{StaticResource TextBrush}" IsEnabled="{Binding CanEdit}" Text="{Binding Phone, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Text="Дата рождения" Style="{StaticResource FieldLabel}" />
+                    <DatePicker Foreground="{StaticResource TextBrush}" IsEnabled="{Binding CanEdit}" SelectedDate="{Binding BirthDate}" />
+                    <Button Content="Восстановить карточку" Command="{Binding RestoreCommand}" Style="{StaticResource PrimaryButton}" Visibility="{Binding Archived,Converter={StaticResource ShowIf}}"/>
+                    <WrapPanel Margin="0,10,0,0" Visibility="{Binding CanEdit,Converter={StaticResource ShowIf}}">
                         <Button Content="Сохранить" Style="{StaticResource PrimaryButton}" Command="{Binding SaveCommand}" />
                         <Button Content="Новый" Style="{StaticResource GhostButton}" Command="{Binding NewCommand}" />
-                        <Button Content="Удалить" Style="{StaticResource DangerButton}" Margin="0,8,0,0" Command="{Binding DeleteCommand}" />
+                        <Button Content="В архив" Style="{StaticResource DangerButton}" Margin="0,8,0,0" Command="{Binding DeleteCommand}" />
                     </WrapPanel>
-                </StackPanel>
+                    <Button Content="{Binding StatusAction}" Style="{StaticResource GhostButton}" Command="{Binding StatusCommand}" Visibility="{Binding IsAdmin, Converter={StaticResource ShowIf}}" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+                </StackPanel></ScrollViewer>
             </Border>
         </Grid>
     </DockPanel>

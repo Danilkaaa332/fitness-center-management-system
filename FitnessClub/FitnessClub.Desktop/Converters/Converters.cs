@@ -29,3 +29,23 @@ public class StatusToBrushConverter : IValueConverter
     };
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
 }
+
+
+public class AuditLabelConverter : IValueConverter
+{
+    public object Convert(object value, Type t, object p, CultureInfo c) => (value as string) switch
+    {
+        "PASSWORD_CHANGE" => "Смена пароля",
+        "INSERT" => "Добавление",
+        "UPDATE" => "Изменение",
+        "DELETE" => "Удаление",
+        "customers" => "Клиенты",
+        "memberships" => "Абонементы",
+        "visits" => "Посещения",
+        "tariffs" => "Тарифы",
+        "employees" => "Сотрудники",
+        "refunds" => "Возвраты",
+        _ => value ?? string.Empty
+    };
+    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
+}

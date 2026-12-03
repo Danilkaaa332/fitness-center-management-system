@@ -45,6 +45,7 @@ public class AsyncCommand : ICommand
 
     public async void Execute(object? parameter)
     {
+        if (!CanExecute(parameter)) return;
         _running = true;
         CommandManager.InvalidateRequerySuggested();
         try { await _execute(parameter); }

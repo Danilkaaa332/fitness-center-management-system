@@ -16,7 +16,7 @@
             </Grid.ColumnDefinitions>
 
             <Border Style="{StaticResource Card}" Margin="0,0,16,0">
-                <DataGrid ItemsSource="{Binding Items}">
+                <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding Selected,Mode=TwoWay}">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Клиент" Binding="{Binding Customer}" Width="*" MinWidth="125" />
                         <DataGridTextColumn Header="Абонемент" Binding="{Binding Membership}" Width="140" />
@@ -33,19 +33,19 @@
                 </DataGrid>
             </Border>
 
-            <Border Grid.Column="1" Style="{StaticResource Card}">
+            <Border Grid.Column="1" Style="{StaticResource Card}"><ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel>
                     <TextBlock Text="Отметить посещение" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,16" />
-                    <TextBlock Text="Клиент" Style="{StaticResource Muted}" Margin="0,0,0,4" />
-                    <ComboBox ItemsSource="{Binding Customers}" SelectedItem="{Binding Customer}">
+                    <TextBlock Text="Клиент" Style="{StaticResource FieldLabel}" />
+                    <ComboBox Foreground="{StaticResource TextBrush}" ItemsSource="{Binding Customers}" SelectedItem="{Binding Customer}">
                         <ComboBox.ItemTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding FullName}" />
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
-                    <TextBlock Text="Абонемент" Style="{StaticResource Muted}" Margin="0,0,0,4" />
-                    <ComboBox ItemsSource="{Binding CustomerMemberships}" SelectedItem="{Binding Membership}">
+                    <TextBlock Text="Абонемент" Style="{StaticResource FieldLabel}" />
+                    <ComboBox Foreground="{StaticResource TextBrush}" ItemsSource="{Binding CustomerMemberships}" SelectedItem="{Binding Membership}">
                         <ComboBox.ItemTemplate>
                             <DataTemplate>
                                 <TextBlock>
@@ -56,11 +56,14 @@
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
-                    <TextBlock Text="Дата" Style="{StaticResource Muted}" Margin="0,0,0,4" />
-                    <DatePicker SelectedDate="{Binding Date}" />
-                    <Button Content="Отметить" Style="{StaticResource PrimaryButton}" Command="{Binding RegisterCommand}"
+                    <TextBlock Text="Дата" Style="{StaticResource FieldLabel}" />
+                    <DatePicker Foreground="{StaticResource TextBrush}" SelectedDate="{Binding Date}" DisplayDateEnd="{Binding Today,Mode=OneWay}" />
+                    <Button Content="{Binding ActionText}" Style="{StaticResource PrimaryButton}" Command="{Binding RegisterCommand}"
                             HorizontalAlignment="Left" Margin="0,10,0,0" />
-                </StackPanel>
+                    <Button Content="Исправить выбранное" Style="{StaticResource GhostButton}" Command="{Binding EditCommand}" Margin="0,12,0,0"/>
+                    <Button Content="Отменить выбранное" Style="{StaticResource DangerButton}" Command="{Binding CancelCommand}" Margin="0,6,0,0"/>
+                    <Button Content="Новая отметка" Style="{StaticResource GhostButton}" Command="{Binding NewCommand}" Margin="0,6,0,0"/>
+                </StackPanel></ScrollViewer>
             </Border>
         </Grid>
     </DockPanel>
