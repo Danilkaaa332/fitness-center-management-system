@@ -1,5 +1,17 @@
 **/bin
 **/obj
 **/.vs
+**/TestResults
 .env
+.env.*
 .git
+.fitnessclub
+Windows-Client
+Windows-Server
+FitnessClub.connection.json
+FitnessClub-Workstation.zip
+*.dump
+*.secure
+data
+.fitnessclub-portable
+FitnessClub-With-Data*.zip
