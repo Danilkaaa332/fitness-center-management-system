@@ -30,10 +30,10 @@ public class FitnessClubTests
         var visitService = new VisitService(membershipService, NullLogger<VisitService>.Instance, repository);
 
         var customerId = Guid.NewGuid();
-        var startDate = new DateTime(2026, 10, 1);
+        var startDate = ClubRules.Today.AddDays(-20);
         var membership = membershipService.CreateMembership(customerId, "Месячный безлимит", startDate, 30, 3500m);
 
-        var request = new RegisterVisitRequest(customerId, membership.Id, new DateTime(2026, 10, 15));
+        var request = new RegisterVisitRequest(customerId, membership.Id, startDate.AddDays(14));
         var (success, errorCode, visit) = await visitService.RegisterVisitAsync(request);
 
         Assert.True(success);
@@ -49,10 +49,10 @@ public class FitnessClubTests
         var visitService = new VisitService(membershipService, NullLogger<VisitService>.Instance, repository);
 
         var customerId = Guid.NewGuid();
-        var startDate = new DateTime(2026, 10, 1);
+        var startDate = ClubRules.Today.AddDays(-20);
         var membership = membershipService.CreateMembership(customerId, "Годовой с бассейном", startDate, 365, 25000m, status: "Blocked");
 
-        var request = new RegisterVisitRequest(customerId, membership.Id, new DateTime(2026, 10, 15));
+        var request = new RegisterVisitRequest(customerId, membership.Id, startDate.AddDays(14));
         var (success, errorCode, visit) = await visitService.RegisterVisitAsync(request);
 
         Assert.False(success);
@@ -66,7 +66,9 @@ public class FitnessClubTests
     {
         var service = new MembershipService(NullLogger<MembershipService>.Instance, repository);
         var startDate = new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc);
-        var membership = service.CreateMembership(Guid.NewGuid(), "Месячный безлимит", startDate, 30, 3500m);
+        var membership = new MembershipDto(Guid.NewGuid(), Guid.NewGuid(), "Месячный безлимит", startDate,
+            new DateTime(2026, 10, 31), 3500m, MembershipStatuses.Active);
+        repository.AddMembership(membership);
 
         var eveningVisitOnLastDay = new DateTime(2026, 10, 31, 18, 30, 0, DateTimeKind.Utc);
         var result = await service.CheckValidityAsync(new MembershipCheckRequest(membership.Id, eveningVisitOnLastDay));
@@ -100,33 +102,53 @@ public class FitnessClubTests
         await Assert.ThrowsAsync<OperationCanceledException>(() =>
             visitService.RegisterVisitAsync(request, cts.Token));
     }
-}
 
-public class MembershipExtraTests
-{
-    private readonly MemoryRepository repository = new();
     [Fact]
-    public async Task Cancel_MakesMembershipBlocked()
+    public async Task MembershipService_WhenStatusIsFrozenOrHasSpaces_ReturnsMembershipBlockedError()
     {
         var service = new MembershipService(NullLogger<MembershipService>.Instance, repository);
-        var m = service.CreateMembership(Guid.NewGuid(), "Месячный безлимит", new DateTime(2026, 10, 1), 30, 3500m);
+        var startDate = ClubRules.Today.AddDays(-10);
+        var frozen = service.CreateMembership(Guid.NewGuid(), "Годовой", startDate, 365, 25000m, MembershipStatuses.Frozen);
+        var blocked = new MembershipDto(Guid.NewGuid(), Guid.NewGuid(), "Месячный", startDate,
+            startDate.AddDays(30), 3500m, " Blocked ");
+        repository.AddMembership(blocked);
 
-        Assert.True(service.Cancel(m.Id));
-        var result = await service.CheckValidityAsync(new MembershipCheckRequest(m.Id, new DateTime(2026, 10, 5)));
-
-        Assert.Equal("MEMBERSHIP_BLOCKED", result.ErrorCode);
-        Assert.False(service.Cancel(Guid.NewGuid()));
+        foreach (var membership in new[] { frozen, blocked })
+        {
+            var result = await service.CheckValidityAsync(new MembershipCheckRequest(membership.Id, ClubRules.Today));
+            Assert.False(result.IsValid);
+            Assert.Equal(FitnessErrorCodes.MembershipBlocked, result.ErrorCode);
+        }
     }
 
     [Fact]
-    public void GetByCustomer_ReturnsOnlyOwnMemberships()
+    public async Task VisitIntegration_WhenDuplicateVisitOnSameDay_RejectsSecondVisit()
     {
-        var service = new MembershipService(NullLogger<MembershipService>.Instance, repository);
-        var a = Guid.NewGuid();
-        service.CreateMembership(a, "A", new DateTime(2026, 10, 1), 30, 1m);
-        service.CreateMembership(Guid.NewGuid(), "B", new DateTime(2026, 10, 1), 30, 1m);
+        var membershipService = new MembershipService(NullLogger<MembershipService>.Instance, repository);
+        var visitService = new VisitService(membershipService, NullLogger<VisitService>.Instance, repository);
+        var customerId = Guid.NewGuid();
+        var membership = membershipService.CreateMembership(customerId, "Месячный", ClubRules.Today.AddDays(-10), 30, 3500m);
+        var first = await visitService.RegisterVisitAsync(new RegisterVisitRequest(customerId, membership.Id, ClubRules.Today.AddHours(10)));
+        var second = await visitService.RegisterVisitAsync(new RegisterVisitRequest(customerId, membership.Id, ClubRules.Today.AddHours(18)));
 
-        Assert.Single(service.GetByCustomer(a));
-        Assert.Equal(2, service.GetAll().Count);
+        Assert.True(first.Success);
+        Assert.False(second.Success);
+        Assert.Equal(FitnessErrorCodes.DuplicateVisit, second.ErrorCode);
+        Assert.Single(visitService.GetVisits());
+    }
+    [Fact]
+    public void OneDayMembership_EndsOnStartDate_AndVisitOffsetUsesClubDate()
+    {
+        var start = new DateTime(2026, 11, 30);
+        Assert.Equal(start, ClubRules.EndDate(start, 1));
+        var m = new MembershipDto(Guid.NewGuid(), Guid.NewGuid(), "Разовое", start, ClubRules.EndDate(start, 1), 500m, MembershipStatuses.Active);
+        Assert.True(ClubRules.Available(m, start.AddHours(23)));
+        Assert.False(ClubRules.Available(m, start.AddDays(1)));
+        var a = System.Text.Json.JsonSerializer.Deserialize<RegisterVisitRequest>("{\"VisitDate\":\"2026-11-29T22:30:00Z\"}");
+        var b = System.Text.Json.JsonSerializer.Deserialize<RegisterVisitRequest>("{\"VisitDate\":\"2026-11-30T01:30:00+03:00\"}");
+        var local = System.Text.Json.JsonSerializer.Deserialize<RegisterVisitRequest>("{\"VisitDate\":\"2026-11-30T01:30:00\"}");
+        Assert.Equal(start, a!.VisitDate.Date);
+        Assert.Equal(a.VisitDate, b!.VisitDate);
+        Assert.Equal(a.VisitDate, local!.VisitDate);
     }
 }

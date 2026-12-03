@@ -11,7 +11,7 @@ internal sealed class MemoryRepository : IFitnessRepository
     public CustomerDto? GetCustomer(Guid id) => customers.GetValueOrDefault(id);
     public IReadOnlyList<CustomerDto> SearchCustomers(string? q) => customers.Values.Where(c => string.IsNullOrWhiteSpace(q) || c.FullName.Contains(q.Trim(), StringComparison.OrdinalIgnoreCase) || c.Phone.Contains(q.Trim(), StringComparison.OrdinalIgnoreCase)).OrderBy(c => c.FullName).ToList();
     public bool DeleteCustomer(Guid id) => customers.Remove(id);
-    public void AddMembership(MembershipDto m) => memberships.Add(m.Id,m);
+    public void AddMembership(MembershipDto m) => memberships.Add(m.Id, m);
     public MembershipDto? GetMembership(Guid id) => memberships.GetValueOrDefault(id);
     public IReadOnlyList<MembershipDto> GetMemberships(Guid? id = null) => memberships.Values.Where(m => id == null || m.CustomerId == id).OrderByDescending(m => m.StartDate).ToList();
     public bool CancelMembership(Guid id) { if (!memberships.TryGetValue(id, out var m)) return false; memberships[id] = m with { Status = MembershipStatuses.Blocked }; return true; }
@@ -21,8 +21,8 @@ internal sealed class MemoryRepository : IFitnessRepository
         ct.ThrowIfCancellationRequested();
         if (memberships[r.MembershipId].CustomerId != r.CustomerId) return Task.FromResult(new RegisterVisitResult(false, FitnessErrorCodes.InvalidRequest));
         if (visits.Any(v => v.CustomerId == r.CustomerId && v.VisitDate.Date == r.VisitDate.Date)) return Task.FromResult(new RegisterVisitResult(false, FitnessErrorCodes.DuplicateVisit));
-        var v = new VisitDto(Guid.NewGuid(),r.CustomerId,r.MembershipId,r.VisitDate,VisitStatuses.Registered);
+        var v = new VisitDto(Guid.NewGuid(), r.CustomerId, r.MembershipId, r.VisitDate, VisitStatuses.Registered);
         visits.Add(v);
-        return Task.FromResult(new RegisterVisitResult(true,null,v));
+        return Task.FromResult(new RegisterVisitResult(true, null, v));
     }
 }
