@@ -7,15 +7,15 @@
 
 ## 1. Цель
 
-Получить проверяемый результат по теме «Инспекция кода модулей проекта», связанный с собственным курсовым проектом «Разработка информационной системы фитнес-центра», и оформить его в репозитории так, чтобы решение можно было воспроизвести и проверить.
+Получить проверяемый результат по теме «Инспекция кода модулей проекта» в рамках курсового проекта «Разработка информационной системы фитнес-центра», документировать его и обеспечить возможность воспроизведения проверок.
 
 ## 2. Предварительные условия
 
 - тема курсового проекта согласована с преподавателем;
-- создан репозиторий проекта (`https://github.com/Danilkaaa332/fitness-center-management-system`);
-- установлен .NET SDK 9 и Git;
-- структура проекта соответствует его фактическим задачам;
-- зафиксировано исходное состояние репозитория перед началом этапа (`git status`, ветка `main`, тег `v0.4-debugging`).
+- создан репозиторий проекта;
+- установлены .NET SDK 9 и Git;
+- исходное состояние проверяется командой `git status`, исходная версия обозначена тегом `v0.4-debugging`;
+- окончательная реализация находится в каталоге `FitnessClub`.
 
 ---
 
@@ -23,57 +23,74 @@
 
 ### 3.1. Исходное состояние и рабочая ветка
 
-Перед началом этапа проверено состояние репозитория и создана рабочая ветка:
+В исходном описании этапа использовалась отдельная ветка инспекции `refactor/stage5-code-inspection`. Проверка состояния выполняется командами:
 
 ```bash
 git status
 git log -1 --oneline
-git checkout -b refactor/stage5-code-inspection
 ```
+
+Первоначальная инспекция охватывала четыре проекта прототипа. Ниже её результаты сопоставлены с окончательной реализацией в каталоге `FitnessClub`.
 
 ### 3.2. Проверка модулей по всем 14 критериям инспекции
 
-Проведена формализованная проверка проектов `FitnessClub.Contracts`, `FitnessClub.MembershipModule`, `FitnessClub.VisitModule` и `FitnessClub.Tests`:
+Область инспекции окончательной версии включает следующие проекты и направления проверки:
 
-1. **Понятность имен:** имена классов, методов и DTO соответствуют предметной области и стандартам C# (`PascalCase`, `_camelCase`, суффикс `Async`).
-2. **Ответственность классов и методов:** принцип SRP соблюден (`MembershipService` — абонементы, `VisitService` — визиты, `Contracts` — DTO и интерфейсы).
-3. **Направление зависимостей:** зависимости направлены строго к `FitnessClub.Contracts`, циклических ссылок между модулями нет.
-4. **Дублирование логики:** устранено дублирование строковых литералов статусов и кодов ошибок за счет вынесения их в константы.
-5. **Обработка `null`:** включен `<Nullable>enable</Nullable>`, добавлены проверки `ArgumentNullException.ThrowIfNull` в конструкторах и публичных методах.
-6. **Валидация входных данных:** добавлена проверка `customerId`, `type`, `durationDays > 0`, `price >= 0` и непустых `Guid` при регистрации визита.
-7. **Обработка исключений:** для некорректных аргументов создания абонемента выбрасываются `ArgumentException` / `ArgumentOutOfRangeException`, а для бизнес-отказов используется паттерн Result (`ValidationResult`, `RegisterVisitResult`).
-8. **Использование `CancellationToken`:** в `CheckValidityAsync` и `RegisterVisitAsync` добавлен `CancellationToken cancellationToken = default` с вызовом `ThrowIfCancellationRequested()`.
-9. **Работа с конфигурацией и секретами:** захардкоженные секреты и пароли отсутствуют, локальные настройки исключены в `.gitignore`.
-10. **Корректность внешних контрактов:** возвращаемый кортеж в `VisitService.RegisterVisitAsync` заменен на типизированный рекорд `RegisterVisitResult` в `FitnessClub.Contracts`.
-11. **Наличие тестов:** сохранены 5 тестов прошлых этапов и добавлены 2 новых теста на валидацию входных данных и `CancellationToken`.
-12. **Отсутствие мертвого и закомментированного кода:** неиспользуемые методы, переменные и закомментированные строки отсутствуют.
-13. **Соответствие `.editorconfig`:** подтверждено командой `dotnet format --verify-no-changes`.
-14. **Предупреждения компилятора:** сборка `dotnet build` проходит с `0` предупреждений и `0` ошибок.
+| Проект | Ответственность |
+|---|---|
+| `FitnessClub.Contracts` | Общие DTO, интерфейсы репозитория и проверки абонементов, правила и коды ошибок. |
+| `FitnessClub.CustomerModule` | Операции с клиентами. |
+| `FitnessClub.MembershipModule` | Создание, получение и проверка абонементов. |
+| `FitnessClub.VisitModule` | Регистрация посещений, проверка запросов и получение истории посещений. |
+| `FitnessClub.Persistence` | Реализация доступа к данным PostgreSQL. |
+| `FitnessClub.Api` | HTTP API, обработка запросов и связывание компонентов. |
+| `FitnessClub.Desktop` | Пользовательский интерфейс WPF и обращение к API. |
+| `FitnessClub.Tests` | Автоматизированные проверки бизнес-правил и взаимодействия компонентов. |
+
+Для новых компонентов дополнительно учитываются: корректность HTTP-контрактов и обработки ошибок API; разделение UI и серверной логики в Desktop; операции хранения и конкурентный доступ в Persistence; валидация клиентов в CustomerModule. Перечень обозначает область проверки, а не утверждение о полном отсутствии дефектов во всех файлах.
+
+| № | Критерий | Результат сопоставления с текущей реализацией |
+|---:|---|---|
+| 1 | Понятность имён | В проверенных сервисах имена отражают предметную область, асинхронные методы имеют суффикс Async. |
+| 2 | Ответственность классов и методов | Выделены контракты, бизнес-модули, хранилище, HTTP API, интерфейс и тесты. |
+| 3 | Направление зависимостей | Сервисы зависят от `IMembershipValidationService` и `IFitnessRepository`, а не от конкретного хранилища. Граф всех ссылок проектов проверяется отдельно. |
+| 4 | Дублирование логики | Общие коды и статусы вынесены в константы, календарные правила — в `ClubRules`. |
+| 5 | Обработка null | В проверенных сервисах используются `ThrowIfNull` и nullable-типы. Проверки `repository` в конструкторах отсутствуют; см. таблицу замечаний. |
+| 6 | Валидация входных данных | Проверяются идентификаторы, срок, стоимость, тип и статус абонемента, дата визита. Дополнительные ограничения реализованы на уровне репозитория. |
+| 7 | Обработка исключений | Некорректные аргументы приводят к исключениям; ожидаемые бизнес-отказы представлены типизированными результатами. `MissingRecordException` журналируется и передаётся выше. |
+| 8 | CancellationToken | Токен принят методами проверки и регистрации, передаётся в дальнейшие вызовы; синхронное чтение абонемента не следует считать отменяемым после его начала. |
+| 9 | Конфигурация и секреты | Локальные настройки и секреты следует проверять по конфигурации API, Docker и `.gitignore`; полное отсутствие секретов отдельной проверкой не подтверждено. |
+| 10 | Внешние контракты | `RegisterVisitResult`, `ValidationResult`, DTO с версиями и преобразователи дат обеспечивают типизированное взаимодействие. |
+| 11 | Наличие тестов | В `FitnessClubTests.cs` девять методов `[Fact]`; общее число тестов решения определяется запуском `dotnet test`. |
+| 12 | Мёртвый и закомментированный код | Полное отсутствие неиспользуемого кода требует отдельного анализа всех проектов. |
+| 13 | Соответствие `.editorconfig` | Проверяется через `dotnet format --verify-no-changes`. Результат для текущей версии должен быть получен запуском. |
+| 14 | Предупреждения компилятора | Проверяются сборкой окончательной версии. Нулевое число предупреждений заранее не утверждается. |
 
 ---
 
 ### 3.3. Таблица замечаний
 
-| № | Место | Проблема | Риск | Рекомендация | Статус |
+| № | Место | Проблема первоначальной версии | Риск | Решение / рекомендация | Статус |
 |---:|---|---|---|---|---|
-| 1 | `IMembershipValidationService`, `MembershipService.cs`, `VisitService.cs` | Методы `CheckValidityAsync` и `RegisterVisitAsync` не принимают `CancellationToken` | Невозможность отменить долгий запрос при таймауте клиента | Добавить параметр `CancellationToken cancellationToken = default` и `ThrowIfCancellationRequested()` | Исправлено |
-| 2 | `MembershipService.cs`, `VisitService.cs` | Отсутствует проверка ссылочных аргументов на `null` в конструкторах и публичных методах | Возникновение `NullReferenceException` внутри бизнес-логики | Добавить `ArgumentNullException.ThrowIfNull(...)` в конструкторах и методах | Исправлено |
-| 3 | `MembershipService.CreateMembership` | Нет валидации `customerId`, `type`, `durationDays` и `price` | Создание абонементов с `durationDays <= 0`, `price < 0` или пустым типом | Добавить проверки с выбросом `ArgumentException` / `ArgumentOutOfRangeException` | Исправлено |
-| 4 | `VisitService.RegisterVisitAsync`, `Contracts.cs` | Метод возвращает кортеж вместо DTO контракта и не проверяет `Guid.Empty` | Усложнение сериализации контракта и пропуск пустых идентификаторов | Ввести `record RegisterVisitResult` и проверку `Guid.Empty` | Исправлено |
-| 5 | `MembershipService.cs`, `VisitService.cs` | Коды ошибок и статусы заданы «магическими строками» | Опечатки при сопоставлении кодов ошибок между модулями | Вынести константы в `FitnessErrorCodes`, `MembershipStatuses` и `VisitStatuses` | Исправлено |
-| 6 | `MembershipService.cs` (`_memberships`), `VisitService.cs` (`_visits`) | Коллекции `Dictionary` и `List` не потокобезопасны | Состояние гонки (`Race Condition`) при параллельных запросах | Зафиксировать как ограничение in-memory прототипа до перехода на PostgreSQL | Принято к сведению |
+| 1 | `IMembershipValidationService`, `MembershipService`, `VisitService` | Нет токена отмены | Продолжение ненужной операции | Добавлен `CancellationToken`, проверка отмены и передача токена | Исправлено в проверенных методах |
+| 2 | Конструкторы и методы сервисов | Нет проверки ссылочных аргументов | Ошибки при null | Добавлен `ThrowIfNull` для запросов, логгеров и валидатора; рекомендуется проверить также аргумент `repository` | Частично исправлено |
+| 3 | `MembershipService.CreateMembership` | Нет проверки идентификатора, типа, срока и цены | Некорректные абонементы | Валидация аргументов и допустимых статусов, расчёт срока через `ClubRules` | Исправлено |
+| 4 | `VisitService.RegisterVisitAsync`, `Contracts.cs` | Кортеж вместо общего типа результата, нет проверки пустых Guid | Неустойчивый контракт и некорректные запросы | `RegisterVisitResult`, проверка идентификаторов и даты | Исправлено |
+| 5 | Коды и статусы в сервисах | Строковые литералы в бизнес-логике | Опечатки в кодах отказов | Общие константы `FitnessErrorCodes`, `MembershipStatuses`, `VisitStatuses` | Исправлено для основных кодов |
+| 6 | `_memberships`, `_visits` в ранних сервисах | Изменяемые коллекции в памяти | Гонки и потеря данных при перезапуске | Сервисы используют `IFitnessRepository`, рабочая реализация использует PostgreSQL | Устранено на уровне сервисов; конкурентные операции БД проверяются отдельно |
+| 7 | Расчёт срока действия | Первый день не учитывался как день срока | Лишний день действия | `ClubRules.EndDate`, сравнение календарных дат, отдельный тест однодневного абонемента | Исправлено |
+
+Переход на PostgreSQL исключает зависимость рабочих сервисов от внутренних коллекций раннего прототипа, но сам по себе не доказывает отсутствие всех гонок. Для этого нужны проверки транзакций, ограничений базы и параллельных операций.
 
 ---
 
-### 3.4. Внесенные исправления в код и обоснование решений
+### 3.4. Внесённые исправления в код и обоснование решений
 
-**Обоснование решений:** вынесение кодов ошибок в константы и замена кортежа на позиционный `record RegisterVisitResult` повышают надежность межмодульного контракта на этапе компиляции, сохраняя обратную совместимость с деконструкцией в существующих тестах. Добавление `ArgumentNullException.ThrowIfNull` и валидации параметров реализует принцип *Fail Fast* (раннее обнаружение ошибок на границе модуля).
+Ниже приведены фрагменты окончательной реализации. Они показывают результат переработки, а не полный текст файлов. Типизированные результаты и константы упрощают согласование контрактов, проверки входных данных уменьшают вероятность позднего обнаружения ошибок, репозиторий отделяет бизнес-правила от хранения.
 
 #### 1. `FitnessClub.Contracts/Contracts.cs`
 
 ```csharp
-namespace FitnessClub.Contracts;
-
 public static class MembershipStatuses
 {
     public const string Active = "Active";
@@ -93,6 +110,9 @@ public static class FitnessErrorCodes
     public const string MembershipNotFound = "MEMBERSHIP_NOT_FOUND";
     public const string MembershipBlocked = "MEMBERSHIP_BLOCKED";
     public const string MembershipExpired = "MEMBERSHIP_EXPIRED";
+    public const string CustomerBlocked = "CUSTOMER_BLOCKED";
+    public const string VisitBeforeBirth = "VISIT_BEFORE_BIRTH";
+    public const string FutureVisit = "FUTURE_VISIT";
     public const string DuplicateVisit = "DUPLICATE_VISIT";
 }
 
@@ -106,82 +126,75 @@ public interface IMembershipValidationService
 }
 ```
 
+В контракт добавлены ошибки заблокированного клиента, даты посещения ранее рождения и будущего посещения. Полный файл: [`Contracts.cs`](FitnessClub/FitnessClub.Contracts/Contracts.cs).
+
 #### 2. `FitnessClub.MembershipModule/MembershipService.cs`
 
 ```csharp
-public MembershipService(ILogger<MembershipService> logger)
+public MembershipService(ILogger<MembershipService> logger, IFitnessRepository repository)
 {
     ArgumentNullException.ThrowIfNull(logger);
     _logger = logger;
+    _repository = repository;
 }
+```
 
-public MembershipDto CreateMembership(
-    Guid customerId,
-    string type,
-    DateTime startDate,
-    int durationDays,
-    decimal price,
-    string status = MembershipStatuses.Active)
+В `CreateMembership` проверяются пустой `customerId`, пустой тип, неположительный срок, отрицательная стоимость и статус вне допустимого списка. Актуальный фрагмент сохранения:
+
+```csharp
+if (status is not (MembershipStatuses.Active or MembershipStatuses.Blocked or MembershipStatuses.Frozen))
+    throw new ArgumentException("Недопустимый статус абонемента.", nameof(status));
+
+var membership = new MembershipDto(
+    Guid.NewGuid(), customerId, type.Trim(), startDate.Date,
+    ClubRules.EndDate(startDate, durationDays), price, status.Trim());
+_repository.AddMembership(membership);
+```
+
+Метод проверки получает запись из репозитория, вызывает `Validate` и журналирует результат. Основное правило проверки:
+
+```csharp
+private static ValidationResult Validate(MembershipDto? membership, DateTime visitDate)
 {
-    if (customerId == Guid.Empty)
-        throw new ArgumentException("Идентификатор клиента не может быть пустым.", nameof(customerId));
-    if (string.IsNullOrWhiteSpace(type))
-        throw new ArgumentException("Тип абонемента не может быть пустым.", nameof(type));
-    if (durationDays <= 0)
-        throw new ArgumentOutOfRangeException(nameof(durationDays), "Длительность должна быть больше 0.");
-    if (price < 0)
-        throw new ArgumentOutOfRangeException(nameof(price), "Стоимость не может быть отрицательной.");
-    if (string.IsNullOrWhiteSpace(status))
-        throw new ArgumentException("Статус абонемента не может быть пустым.", nameof(status));
-
-    var membership = new MembershipDto(
-        Guid.NewGuid(), customerId, type.Trim(), startDate, startDate.AddDays(durationDays), price, status.Trim());
-
-    _memberships[membership.Id] = membership;
-    return membership;
-}
-
-public Task<ValidationResult> CheckValidityAsync(
-    MembershipCheckRequest request,
-    CancellationToken cancellationToken = default)
-{
-    ArgumentNullException.ThrowIfNull(request);
-    cancellationToken.ThrowIfCancellationRequested();
-
-    if (!_memberships.TryGetValue(request.MembershipId, out var membership))
-        return Task.FromResult(new ValidationResult(false, FitnessErrorCodes.MembershipNotFound));
+    if (membership is null)
+        return new(false, FitnessErrorCodes.MembershipNotFound);
 
     var normalizedStatus = membership.Status?.Trim() ?? string.Empty;
     if (!string.Equals(normalizedStatus, MembershipStatuses.Active, StringComparison.OrdinalIgnoreCase))
-        return Task.FromResult(new ValidationResult(false, FitnessErrorCodes.MembershipBlocked));
+        return new(false, FitnessErrorCodes.MembershipBlocked);
 
-    if (request.VisitDate.Date < membership.StartDate.Date || request.VisitDate.Date > membership.EndDate.Date)
-        return Task.FromResult(new ValidationResult(false, FitnessErrorCodes.MembershipExpired));
+    if (!ClubRules.IsWithinPeriod(membership, visitDate))
+        return new(false, FitnessErrorCodes.MembershipExpired);
 
-    return Task.FromResult(new ValidationResult(true, null));
+    return new(true);
 }
 ```
+
+Полный файл: [`MembershipService.cs`](FitnessClub/FitnessClub.MembershipModule/MembershipService.cs).
 
 #### 3. `FitnessClub.VisitModule/VisitService.cs`
 
 ```csharp
-public VisitService(IMembershipValidationService membershipValidator, ILogger<VisitService> logger)
+public VisitService(IMembershipValidationService membershipValidator, ILogger<VisitService> logger, IFitnessRepository repository)
 {
     ArgumentNullException.ThrowIfNull(membershipValidator);
     ArgumentNullException.ThrowIfNull(logger);
     _membershipValidator = membershipValidator;
     _logger = logger;
+    _repository = repository;
 }
+```
 
-public async Task<RegisterVisitResult> RegisterVisitAsync(
-    RegisterVisitRequest request,
-    CancellationToken cancellationToken = default)
+Метод `RegisterVisitAsync` проверяет запрос и токен отмены, затем вызывает следующую операцию:
+
+```csharp
+private async Task<RegisterVisitResult> ValidateAndSaveAsync(RegisterVisitRequest request, CancellationToken cancellationToken)
 {
-    ArgumentNullException.ThrowIfNull(request);
-    cancellationToken.ThrowIfCancellationRequested();
-
-    if (request.CustomerId == Guid.Empty || request.MembershipId == Guid.Empty)
+    if (request.CustomerId == Guid.Empty || request.MembershipId == Guid.Empty || request.VisitDate == default)
         return new RegisterVisitResult(false, FitnessErrorCodes.InvalidRequest, null);
+
+    if (request.VisitDate.Date > ClubRules.Today)
+        return new RegisterVisitResult(false, FitnessErrorCodes.FutureVisit);
 
     var validation = await _membershipValidator.CheckValidityAsync(
         new MembershipCheckRequest(request.MembershipId, request.VisitDate),
@@ -190,24 +203,22 @@ public async Task<RegisterVisitResult> RegisterVisitAsync(
     if (!validation.IsValid)
         return new RegisterVisitResult(false, validation.ErrorCode, null);
 
-    if (_visits.Any(v => v.CustomerId == request.CustomerId && v.VisitDate.Date == request.VisitDate.Date))
-        return new RegisterVisitResult(false, FitnessErrorCodes.DuplicateVisit, null);
-
-    var visit = new VisitDto(Guid.NewGuid(), request.CustomerId, request.MembershipId, request.VisitDate, VisitStatuses.Registered);
-    _visits.Add(visit);
-    return new RegisterVisitResult(true, null, visit);
+    return await _repository.AddVisitAsync(request, cancellationToken);
 }
 ```
 
-#### 4. Новые тесты в `FitnessClub.Tests/FitnessClubTests.cs`
+Дубликаты и связанные с состоянием хранилища проверки обрабатываются при сохранении через репозиторий. Успешные операции и отказы журналируются. Полный файл: [`VisitService.cs`](FitnessClub/FitnessClub.VisitModule/VisitService.cs).
+
+#### 4. Тесты в `FitnessClub.Tests/FitnessClubTests.cs`
+
+Для проверки аргументов и отмены операций в классе тестов используется поле `private readonly MemoryRepository repository = new();`. Актуальные тесты:
 
 ```csharp
 [Fact]
 public void CreateMembership_WhenDurationOrPriceIsInvalid_ThrowsArgumentOutOfRangeException()
 {
-    var service = new MembershipService(NullLogger<MembershipService>.Instance);
+    var service = new MembershipService(NullLogger<MembershipService>.Instance, repository);
     var startDate = new DateTime(2026, 10, 1);
-
     Assert.Throws<ArgumentOutOfRangeException>(() =>
         service.CreateMembership(Guid.NewGuid(), "Месячный", startDate, durationDays: 0, price: 3500m));
     Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -217,33 +228,42 @@ public void CreateMembership_WhenDurationOrPriceIsInvalid_ThrowsArgumentOutOfRan
 [Fact]
 public async Task RegisterVisitAsync_WhenCancellationRequested_ThrowsOperationCanceledException()
 {
-    var membershipService = new MembershipService(NullLogger<MembershipService>.Instance);
-    var visitService = new VisitService(membershipService, NullLogger<VisitService>.Instance);
+    var membershipService = new MembershipService(NullLogger<MembershipService>.Instance, repository);
+    var visitService = new VisitService(membershipService, NullLogger<VisitService>.Instance, repository);
     using var cts = new CancellationTokenSource();
     cts.Cancel();
-
     var request = new RegisterVisitRequest(Guid.NewGuid(), Guid.NewGuid(), new DateTime(2026, 10, 15));
-
     await Assert.ThrowsAsync<OperationCanceledException>(() =>
         visitService.RegisterVisitAsync(request, cts.Token));
 }
 ```
 
+Кроме того, в текущем файле присутствуют проверки истёкшего абонемента, успешного посещения, заблокированного абонемента, последнего дня действия, неактивного статуса, повторного посещения и расчёта однодневного абонемента с преобразованием времени посещения. Всего в данном файле девять методов `[Fact]`.
+
+Полный файл: [`FitnessClubTests.cs`](FitnessClub/FitnessClub.Tests/FitnessClubTests.cs).
+
 ---
 
 ### 3.5. Инструментальная проверка и фиксация в Git
 
-Выполнены обязательные команды проверки:
+В первоначальном отчёте этапа зафиксированы следующие результаты: форматирование соответствовало настройкам, сборка завершилась без ошибок и предупреждений, семь тестов прошли успешно. Эти сведения относятся к прежней версии и не являются результатами проверки окончательного приложения.
 
-```bash
-dotnet format --verify-no-changes
-dotnet build
-dotnet test
+Для окончательной версии из корня репозитория на Windows с .NET SDK 9 выполняются команды:
+
+```powershell
+cd FitnessClub
+dotnet format FitnessClub.sln --verify-no-changes
+dotnet build FitnessClub.sln
+dotnet test FitnessClub.sln --no-build
 ```
 
-- `dotnet format --verify-no-changes` — форматирование полностью соответствует `.editorconfig`.
-- `dotnet build` — сборка успешна (`Предупреждений: 0, Ошибок: 0`).
-- `dotnet test` — все 7 тестов пройдены успешно (`Пройдено: 7, Не пройдено: 0`).
+| Проверка | Критерий успешности | Результат текущей версии |
+|---|---|---|
+| `dotnet format` | Нет нарушений форматирования | Не подтверждён повторным запуском |
+| `dotnet build` | Сборка завершена; ошибки отсутствуют | Не подтверждён повторным запуском |
+| `dotnet test` | Все запущенные тесты успешно завершены | Не подтверждён повторным запуском; в одном файле статически найдено 9 тестов |
+
+После выполнения команд необходимо зафиксировать фактическое количество пройденных, не пройденных и пропущенных тестов, ошибки и предупреждения сборки. Для тестов, использующих PostgreSQL, должны выполняться требования их тестового окружения. Результаты инспекции и подтверждающие материалы сохраняются в репозитории; число тестов нельзя определять только по количеству `[Fact]` в одном файле.
 
 ---
 
@@ -251,7 +271,7 @@ dotnet test
 
 1. Какой конкретный результат этапа можно независимо проверить?
 2. Какие артефакты были созданы или обновлены?
-3. Какими командами или тестами подтвержден результат?
+3. Какими командами или тестами подтверждается результат?
 4. Какие интеграционные риски уменьшены?
 5. Какие изменения в будущем потребуют обновления артефактов этого этапа?
 6. Как по истории Git определить выполненные действия?
@@ -260,4 +280,4 @@ dotnet test
 
 ## 5. Вывод
 
-В ходе этапа было достигнута цель получить проверяемый результат по теме «Инспекция кода модулей проекта», связанный с собственным курсовым проектом «Разработка информационной системы фитнес-центра», и оформить его в репозитории так, чтобы решение можно было воспроизвести и проверить.
+Инспекция ранних модулей позволила выделить общие контракты, добавить валидацию и тесты. В окончательной версии область проверки расширена на все компоненты решения, учтены изменения хранения данных и дополнительные правила регистрации посещений. Результаты инструментальной проверки текущей версии подлежат подтверждению отдельным запуском.
