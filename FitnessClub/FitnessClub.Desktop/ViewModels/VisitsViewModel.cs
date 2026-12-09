@@ -121,7 +121,7 @@ public class VisitsViewModel : PageViewModel
     private Task CancelAsync() => RunAsync(async () =>
     {
         if (Selected is not { } row || !Confirm($"Отменить посещение клиента {row.Customer} за {row.VisitDate:dd.MM.yyyy}?")) return;
-        await Api.CancelVisitAsync(row.Visit.Id);
+        await Api.CancelVisitAsync(row.Visit.Id, row.Visit.Version);
         if (_editing == row.Visit.Id) Reset();
         await RefreshAfterAsync("Посещение отменено. Запись сохранена в истории.");
     });

@@ -1,0 +1,54 @@
+<UserControl x:Class="FitnessClub.Desktop.Views.WorkoutsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:FitnessClub.Desktop.Views">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="Тренировки" Style="{StaticResource H1}" Margin="0,0,0,18" />
+        <v:MessageBar DockPanel.Dock="Top" />
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="290" />
+            </Grid.ColumnDefinitions>
+
+            <Border Style="{StaticResource Card}" Margin="0,0,16,0">
+                <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding Selected,Mode=TwoWay}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Клиент" Binding="{Binding CustomerName}" Width="*" MinWidth="130" />
+                        <DataGridTextColumn Header="Вид тренировки" Binding="{Binding WorkoutType}" Width="150" />
+                        <DataGridTextColumn Header="Дата и время" Binding="{Binding ScheduledAt, StringFormat=dd.MM.yyyy HH:mm}" Width="125" />
+                        <DataGridTextColumn Header="Статус" Binding="{Binding StatusText}" Width="105" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+
+            <Border Grid.Column="1" Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Карточка тренировки" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12" />
+                    <TextBlock Text="Клиент" Style="{StaticResource FieldLabel}" />
+                    <ComboBox Foreground="{StaticResource TextBrush}" ItemsSource="{Binding Customers}" SelectedItem="{Binding Customer}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate><TextBlock Text="{Binding FullName}" /></DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Text="Вид тренировки" Style="{StaticResource FieldLabel}" />
+                    <ComboBox Foreground="{StaticResource TextBrush}"
+                              ItemsSource="{Binding WorkoutTypes}"
+                              SelectedItem="{Binding WorkoutType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                              IsEditable="False"
+                              IsTextSearchEnabled="True" />
+                    <TextBlock Text="Дата" Style="{StaticResource FieldLabel}" />
+                    <DatePicker Foreground="{StaticResource TextBrush}" SelectedDate="{Binding Date}" />
+                    <TextBlock Text="Время (ЧЧ:ММ)" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Time, UpdateSourceTrigger=PropertyChanged}" MaxLength="5" />
+                    <Button Content="{Binding SaveText}" Style="{StaticResource PrimaryButton}" Command="{Binding SaveCommand}"
+                            HorizontalAlignment="Stretch" Margin="0,10,0,0" />
+                    <Button Content="Изменить выбранную" Style="{StaticResource GhostButton}" Command="{Binding EditCommand}" Margin="0,8,0,0" />
+                    <Button Content="Отметить проведённой" Style="{StaticResource GhostButton}" Command="{Binding CompleteCommand}" Margin="0,5,0,0" />
+                    <Button Content="Отменить выбранную" Style="{StaticResource DangerButton}" Command="{Binding CancelCommand}" Margin="0,5,0,0" />
+                    <Button Content="Новая тренировка" Style="{StaticResource GhostButton}" Command="{Binding NewCommand}" Margin="0,5,0,0" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

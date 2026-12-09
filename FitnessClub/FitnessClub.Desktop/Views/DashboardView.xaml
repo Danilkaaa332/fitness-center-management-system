@@ -36,6 +36,12 @@
                     <TextBlock Text="{Binding Summary.VisitsTotal, FallbackValue=—}" FontSize="34" FontWeight="SemiBold" Margin="0,8,0,0" />
                 </StackPanel>
             </Border>
+            <Border Style="{StaticResource Card}" Margin="0,0,14,0">
+                <StackPanel>
+                    <TextBlock Text="Проведено тренировок" Style="{StaticResource Muted}" />
+                    <TextBlock Text="{Binding Summary.WorkoutsCompleted, FallbackValue=—}" FontSize="34" FontWeight="SemiBold" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
             <Border Style="{StaticResource Card}" Margin="0,0,0,0" Visibility="{Binding IsAdmin,Converter={StaticResource ShowIf}}">
                 <Border.Background><SolidColorBrush Color="#D9480F" /></Border.Background>
                 <StackPanel>
@@ -53,6 +59,7 @@
                     <Button Content="Сформировать" Style="{StaticResource PrimaryButton}" Command="{Binding ReportCommand}"/></WrapPanel>
                 <TextBlock Margin="0,12,0,0" Text="{Binding Period.MembershipsSold,StringFormat=Продано абонементов — {0}}"/>
                 <TextBlock Text="{Binding Period.Visits,StringFormat=Посещений — {0}}"/>
+                <TextBlock Text="{Binding Period.WorkoutsCompleted,StringFormat=Проведено тренировок — {0}}"/>
                 <StackPanel Visibility="{Binding IsAdmin,Converter={StaticResource ShowIf}}">
                     <TextBlock Text="{Binding Period.Sales,StringFormat=Продажи — {0:N2} ₽}"/>
                     <TextBlock Text="{Binding Period.Refunds,StringFormat=Возвраты — {0:N2} ₽}"/>

@@ -79,9 +79,10 @@ public class MembershipsViewModel : PageViewModel
         var operation = FormattableString.Invariant($"sale:{c.Id}:{t.Id}:{date:yyyy-MM-dd}");
         if (!Confirm($"Оформить «{t.Name}» для {c.FullName} за {t.Price:N2} ₽ на {t.DurationDays} дн., до {ClubRules.EndDate(date, t.DurationDays):dd.MM.yyyy} включительно?")) return;
         var end = ClubRules.EndDate(date, t.DurationDays);
-        if ((await Api.GetMembershipsAsync()).Any(m => m.CustomerId == c.Id && m.Type == t.Name &&
-            m.Status != MembershipStatuses.Blocked && m.StartDate.Date <= end && m.EndDate.Date >= date.Date) &&
-            !Confirm("У клиента уже есть абонемент этого типа с пересекающимся сроком. Оформить ещё один?")) return;
+        if ((await Api.GetMembershipsAsync()).Any(m => m.CustomerId == c.Id &&
+            (m.Status is MembershipStatuses.Active or MembershipStatuses.Frozen) &&
+            m.StartDate.Date <= end && m.EndDate.Date >= date.Date))
+            throw new ApiException("Нельзя оформить абонемент: его срок пересекается с действующим или замороженным абонементом клиента. Выберите дату начала после окончания текущего периода.");
         var key = _pending.Get(operation);
         MembershipDto saved;
         try { saved = await Api.CreateMembershipAsync(new SellMembershipRequest(key, c.Id, t.Id, date, t.Price, t.DurationDays, t.Name)); }

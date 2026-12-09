@@ -53,7 +53,13 @@ public sealed class ApiClient : IDisposable
     public Task<List<VisitDto>> GetVisitsAsync() => Get<List<VisitDto>>("api/visits");
     public Task<VisitDto> RegisterVisitAsync(RegisterVisitRequest r) => Send<VisitDto>(HttpMethod.Post, "api/visits", r);
     public Task<VisitDto> EditVisitAsync(Guid id, RegisterVisitRequest r) => Send<VisitDto>(HttpMethod.Put, $"api/visits/{id}", r);
-    public Task CancelVisitAsync(Guid id) => Send<object>(HttpMethod.Post, $"api/visits/{id}/cancel");
+    public Task CancelVisitAsync(Guid id, long version) => Send<object>(HttpMethod.Post, $"api/visits/{id}/cancel?version={version}");
+    public Task<List<WorkoutDto>> GetWorkoutsAsync(Guid? customerId = null) => Get<List<WorkoutDto>>(
+        customerId.HasValue ? $"api/workouts?customerId={customerId}" : "api/workouts");
+    public Task<WorkoutDto> CreateWorkoutAsync(WorkoutRequest r) => Send<WorkoutDto>(HttpMethod.Post, "api/workouts", r);
+    public Task<WorkoutDto> UpdateWorkoutAsync(Guid id, WorkoutRequest r) => Send<WorkoutDto>(HttpMethod.Put, $"api/workouts/{id}", r);
+    public Task CancelWorkoutAsync(Guid id, long version) => Send<object>(HttpMethod.Post, $"api/workouts/{id}/cancel?version={version}");
+    public Task CompleteWorkoutAsync(Guid id, long version) => Send<object>(HttpMethod.Post, $"api/workouts/{id}/complete?version={version}");
     public Task<SummaryReportDto> GetSummaryAsync() => Get<SummaryReportDto>("api/reports/summary");
     public Task<PeriodReportDto> PeriodAsync(DateTime from, DateTime to) => Get<PeriodReportDto>(
         FormattableString.Invariant($"api/reports/period?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}"));

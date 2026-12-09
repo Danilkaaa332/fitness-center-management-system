@@ -15,7 +15,8 @@ public class MainViewModel : ViewModelBase
         Customers = new CustomersViewModel(api);
         Memberships = new MembershipsViewModel(api);
         Visits = new VisitsViewModel(api);
-        _pages = IsAdmin ? [Dashboard, Customers, Memberships, Visits, new ManagementViewModel(api)] : [Dashboard, Customers, Memberships, Visits];
+        Workouts = new WorkoutsViewModel(api);
+        _pages = IsAdmin ? [Dashboard, Customers, Memberships, Visits, Workouts, new ManagementViewModel(api)] : [Dashboard, Customers, Memberships, Visits, Workouts];
         _current = Dashboard;
         RefreshCommand = new AsyncCommand(() => Current.LoadAsync(), () => !Current.IsBusy);
         NavigateCommand = new AsyncCommand(async p =>
@@ -34,6 +35,7 @@ public class MainViewModel : ViewModelBase
     public CustomersViewModel Customers { get; }
     public MembershipsViewModel Memberships { get; }
     public VisitsViewModel Visits { get; }
+    public WorkoutsViewModel Workouts { get; }
 
     public PageViewModel Current { get => _current; private set => Set(ref _current, value); }
 

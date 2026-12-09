@@ -16,6 +16,7 @@
         <DataTemplate DataType="{x:Type vm:CustomersViewModel}"><v:CustomersView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:MembershipsViewModel}"><v:MembershipsView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:VisitsViewModel}"><v:VisitsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:WorkoutsViewModel}"><v:WorkoutsView /></DataTemplate>
     </Window.Resources>
 
     <Grid>
@@ -49,7 +50,9 @@
                                  Command="{Binding NavigateCommand}" CommandParameter="2" />
                     <RadioButton Style="{StaticResource NavButton}" GroupName="nav" Content="Посещения"
                                  Command="{Binding NavigateCommand}" CommandParameter="3" />
-                    <RadioButton Style="{StaticResource NavButton}" GroupName="nav" Content="Управление" Command="{Binding NavigateCommand}" CommandParameter="4" Visibility="{Binding IsAdmin, Converter={StaticResource ShowIf}}" />
+                    <RadioButton Style="{StaticResource NavButton}" GroupName="nav" Content="Тренировки"
+                                 Command="{Binding NavigateCommand}" CommandParameter="4" />
+                    <RadioButton Style="{StaticResource NavButton}" GroupName="nav" Content="Управление" Command="{Binding NavigateCommand}" CommandParameter="5" Visibility="{Binding IsAdmin, Converter={StaticResource ShowIf}}" />
                 </StackPanel>
             </DockPanel>
         </Border>
