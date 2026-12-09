@@ -26,10 +26,24 @@ internal static class DatabaseProbe
             using var counts = new NpgsqlCommand("""
                 SELECT (SELECT count(*) FROM customers), (SELECT count(*) FROM memberships), (SELECT count(*) FROM visits)
                 """, db);
-            using var r = counts.ExecuteReader();
-            r.Read();
+            long customers, memberships, visits;
+            using (var r = counts.ExecuteReader())
+            {
+                r.Read();
+                customers = r.GetInt64(0);
+                memberships = r.GetInt64(1);
+                visits = r.GetInt64(2);
+            }
+            using var workoutTable = new NpgsqlCommand("SELECT to_regclass('workouts') IS NOT NULL", db);
+            var hasWorkouts = (bool)workoutTable.ExecuteScalar()!;
+            long workouts = 0;
+            if (hasWorkouts)
+            {
+                using var workoutCount = new NpgsqlCommand("SELECT count(*) FROM workouts", db);
+                workouts = (long)workoutCount.ExecuteScalar()!;
+            }
             Console.WriteLine(JsonSerializer.Serialize(new
-            { state = "Ready", customers = r.GetInt64(0), memberships = r.GetInt64(1), visits = r.GetInt64(2), identity }));
+            { state = "Ready", customers, memberships, visits, workouts, identity }));
             return 0;
         }
         catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException or ArgumentException or TimeoutException)

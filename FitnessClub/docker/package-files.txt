@@ -92,3 +92,16 @@ FitnessClub.Persistence/Migrations/004_consistency.sql
 data/example.jsonl
 FitnessClub.Persistence/Migrations/005_edit_versions.sql
 FitnessClub.Persistence/Migrations/006_admin_setup.sql
+FitnessClub.Api/WorkoutEndpoints.cs
+FitnessClub.Persistence/WorkoutOperations.cs
+FitnessClub.Persistence/Migrations/007_workouts.sql
+FitnessClub.WorkoutModule/FitnessClub.WorkoutModule.csproj
+FitnessClub.WorkoutModule/WorkoutService.cs
+compose.test.yaml
+Test.cmd
+scripts/Test.ps1
+FitnessClub.Desktop/ViewModels/WorkoutsViewModel.cs
+FitnessClub.Desktop/Views/WorkoutsView.xaml
+FitnessClub.Desktop/Views/WorkoutsView.xaml.cs
+FitnessClub.Persistence/Migrations/008_business_rules.sql
+FitnessClub.Persistence/Migrations/009_workout_requires_active_membership.sql

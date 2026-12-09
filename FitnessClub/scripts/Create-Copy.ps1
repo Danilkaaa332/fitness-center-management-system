@@ -21,7 +21,7 @@ function Native-Probe($s) {
     if ($LASTEXITCODE -eq 0 -and $lines.Count) {
         try {
             $r = $lines[-1] | ConvertFrom-Json
-            if ($r.state -eq 'Ready' -and $r.identity) { $s.Identity = [string]$r.identity; $env:FITNESS_EXPORT_IDENTITY = $s.Identity; return "$($r.customers)|$($r.memberships)|$($r.visits)" }
+            if ($r.state -eq 'Ready' -and $r.identity) { $s.Identity = [string]$r.identity; $env:FITNESS_EXPORT_IDENTITY = $s.Identity; return "$($r.customers)|$($r.memberships)|$($r.visits)|$($r.workouts)" }
             if ($r.state -eq 'NoClubTables') { return 'no-tables' }
         } catch { }
     }
@@ -30,11 +30,19 @@ function Native-Probe($s) {
 
 function Container-Counts($s) {
     $env:PGPASSWORD = $s.Password
-    return Docker-Value @('exec','-e','PGPASSWORD',$s.Id,'psql','-X','-w','-U',$s.User,'-d',$s.Db,'-At','-c','select (select count(*) from customers),(select count(*) from memberships),(select count(*) from visits)')
+    $base = Docker-Value @('exec','-e','PGPASSWORD',$s.Id,'psql','-X','-w','-U',$s.User,'-d',$s.Db,'-At','-c','select (select count(*) from customers),(select count(*) from memberships),(select count(*) from visits)')
+    if (-not $base) { return '' }
+    $hasWorkouts = Docker-Value @('exec','-e','PGPASSWORD',$s.Id,'psql','-X','-w','-U',$s.User,'-d',$s.Db,'-At','-c',"select to_regclass('workouts') is not null")
+    $workouts = '0'
+    if ($hasWorkouts -eq 't') {
+        $workouts = Docker-Value @('exec','-e','PGPASSWORD',$s.Id,'psql','-X','-w','-U',$s.User,'-d',$s.Db,'-At','-c','select count(*) from workouts')
+        if (-not $workouts) { return '' }
+    }
+    return "$base|$workouts"
 }
 
 function Counts-Text($counts) {
-    if ($counts -match '^(\d+)\|(\d+)\|(\d+)$') { return "клиентов $($Matches[1]), абонементов $($Matches[2]), посещений $($Matches[3])" }
+    if ($counts -match '^(\d+)\|(\d+)\|(\d+)\|(\d+)$') { return "клиентов $($Matches[1]), абонементов $($Matches[2]), посещений $($Matches[3]), тренировок $($Matches[4])" }
     return 'требуется проверка подключения'
 }
 
@@ -94,7 +102,7 @@ function New-Delivery($snapshot,$key) {
     [IO.File]::WriteAllText($stampFile,(Get-SourceStamp))
     # These development settings may contain a private connection string on the owner's PC.
     $clean = @{
-        '.env.example' = "POSTGRES_PASSWORD=`nPOSTGRES_PORT=5432`nFITNESS_ADMIN_PASSWORD=`nFITNESS_DB_HOST_PORT=0`n"
+        '.env.example' = "POSTGRES_PASSWORD=`nPOSTGRES_PORT=5432`nFITNESS_ADMIN_PASSWORD=`nFITNESS_LOCAL_API_PORT=5080`nFITNESS_DB_HOST_PORT=0`nFITNESS_DB_HOST=db`nFITNESS_DB_PORT=5432`nFITNESS_DB_NAME=fitnessclub`nFITNESS_DB_USER=fitnessclub`nFITNESS_BIND_ADDRESS=0.0.0.0`nFITNESS_SHARED_PORT=5443`n"
         'FitnessClub.Api/appsettings.json' = '{"Logging":{"LogLevel":{"Default":"Information","Microsoft.AspNetCore":"Warning"}},"AllowedHosts":"*"}'
         'FitnessClub.Api/Properties/launchSettings.json' = '{"profiles":{"FitnessClub.Api":{"commandName":"Project","launchBrowser":false,"applicationUrl":"http://localhost:5080","environmentVariables":{"ASPNETCORE_ENVIRONMENT":"Development"}}}}'
     }
@@ -186,10 +194,10 @@ try {
         }
         $source = Docker-Source $source.Id $source.Name
     }
-    if ($source.Counts -notmatch '^\d+\|\d+\|\d+$') {
+    if ($source.Counts -notmatch '^\d+\|\d+\|\d+\|\d+$') {
         $source.Password = Read-DbSecret
         $source.Counts = if ($source.Kind -eq 'Docker') { Container-Counts $source } else { Native-Probe $source }
-        if ($source.Counts -notmatch '^\d+\|\d+\|\d+$') { throw 'Таблицы клуба или идентификатор базы не удалось прочитать. Проверьте имя базы, роль и порт. Для старой схемы нужен доступ к pg_control_system(). Архив не создавался.' }
+        if ($source.Counts -notmatch '^\d+\|\d+\|\d+\|\d+$') { throw 'Таблицы клуба или идентификатор базы не удалось прочитать. Проверьте имя базы, роль и порт. Для старой схемы нужен доступ к pg_control_system(). Архив не создавался.' }
     }
     Write-Host ("Источник: " + $source.Title + ' — ' + (Counts-Text $source.Counts))
     $temporary = Join-Path (Join-Path $Root '.fitnessclub-portable') ('export-' + [Guid]::NewGuid().ToString('N'))
@@ -207,6 +215,8 @@ try {
     if ($header.schema -eq 1) {
         Write-Warning 'Старая схема: в ней нет сотрудников, тарифов, возвратов, журнала и дат продаж. Эти сведения не могут быть восстановлены из этого источника.'
         if ((Read-Host 'Продолжить экспорт старой базы? Введите ДА') -ne 'ДА') { throw 'Экспорт отменён.' }
+    } elseif ($header.schema -eq 2) {
+        Write-Warning 'Источник использует схему до учёта тренировок. В снимке будут сохранены клиенты, абонементы, посещения, сотрудники, тарифы, возвраты и журнал, но не тренировки: исходная база их не содержит.'
     }
     $key = (Get-FileHash -LiteralPath $snapshot -Algorithm SHA256).Hash.Substring(0,16).ToLowerInvariant()
     $path = New-Delivery $snapshot $key

@@ -31,8 +31,8 @@ try {
         & docker @compose logs --tail 25 copy-api
         throw 'Локальная база не готова. Проверьте каталог data и сообщения API выше.'
     }
-    $counts = Docker-Value ($compose + @('exec','-T','copy-db','psql','-X','-w','-U','fitnessclub','-d','fitnessclub','-At','-c','select (select count(*) from customers),(select count(*) from memberships),(select count(*) from visits)'))
-    if ($counts -match '^(\d+)\|(\d+)\|(\d+)$') { Write-Host "Локальная база готова. Клиентов $($Matches[1]), абонементов $($Matches[2]), посещений $($Matches[3])." -ForegroundColor Green }
+    $counts = Docker-Value ($compose + @('exec','-T','copy-db','psql','-X','-w','-U','fitnessclub','-d','fitnessclub','-At','-c','select (select count(*) from customers),(select count(*) from memberships),(select count(*) from visits),(select count(*) from workouts)'))
+    if ($counts -match '^(\d+)\|(\d+)\|(\d+)\|(\d+)$') { Write-Host "Локальная база готова. Клиентов $($Matches[1]), абонементов $($Matches[2]), посещений $($Matches[3]), тренировок $($Matches[4])." -ForegroundColor Green }
     $dbAddress = Docker-Value ($compose + @('port','copy-db','5432'))
     Write-Host "PostgreSQL для pgAdmin: $dbAddress / fitnessclub"
     Write-Host "API на этом компьютере: $url"
@@ -44,7 +44,9 @@ try {
         if ($setupToken -notmatch '^[0-9a-f]{48}$') { throw 'Не удалось получить временный секрет первоначальной настройки.' }
         try {
             $env:FITNESS_ADMIN_SETUP_TOKEN = $setupToken
-            Start-Process -FilePath $programs.Client -WorkingDirectory (Split-Path $programs.Client)
+            $clientProcess = Start-Process -FilePath $programs.Client -WorkingDirectory (Split-Path $programs.Client) -PassThru
+            [IO.File]::WriteAllText((Join-Path $state.FullName 'client.pid'), [string]$clientProcess.Id)
+            [IO.File]::WriteAllText((Join-Path $state.FullName 'client.path'), [IO.Path]::GetFullPath($programs.Client))
         } finally {
             Remove-Item Env:\FITNESS_ADMIN_SETUP_TOKEN -ErrorAction SilentlyContinue
             $setupToken = $null
