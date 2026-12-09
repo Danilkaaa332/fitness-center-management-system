@@ -14,13 +14,20 @@ public class SnapshotTests
         var customer = await app.Customer();
         var sale = await app.Sale(customer.Id);
         (await app.Admin.PostAsJsonAsync("/api/memberships", sale)).EnsureSuccessStatusCode();
+        var workoutResponse = await app.Admin.PostAsJsonAsync("/api/workouts",
+            new WorkoutRequest(customer.Id, "Кардио", ClubRules.Today.AddDays(2).AddHours(11), "Переносимая тренировка"));
+        workoutResponse.EnsureSuccessStatusCode();
+        var workout = (await workoutResponse.Content.ReadFromJsonAsync<WorkoutDto>())!;
         await WithCopy(app, async (source, file) =>
         {
             var text = await File.ReadAllTextAsync(file);
             Assert.DoesNotContain("password_hash", text);
+            Assert.Contains("workouts", text);
             DatabaseSetup.Initialize(source, file, () => "local-hash");
             Assert.Equal(customer.Id, await Scalar(source, "SELECT id FROM customers"));
             Assert.Equal(customer.Id, await Scalar(source, "SELECT customer_id FROM memberships"));
+            Assert.Equal(workout.Id, await Scalar(source, "SELECT id FROM workouts"));
+            Assert.Equal("Кардио", await Scalar(source, "SELECT workout_type FROM workouts"));
             Assert.Equal("local-hash", await Scalar(source, "SELECT password_hash FROM employees WHERE login='admin'"));
             await using var original = NpgsqlDataSource.Create(app.Connection);
             Assert.Equal(await Scalar(original, "SELECT max(id) FROM audit_events"), await Scalar(source, "SELECT max(id) FROM audit_events"));

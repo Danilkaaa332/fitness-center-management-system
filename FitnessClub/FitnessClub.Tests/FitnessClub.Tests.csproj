@@ -21,6 +21,7 @@
     <ProjectReference Include="..\FitnessClub.CustomerModule\FitnessClub.CustomerModule.csproj" />
     <ProjectReference Include="..\FitnessClub.MembershipModule\FitnessClub.MembershipModule.csproj" />
     <ProjectReference Include="..\FitnessClub.VisitModule\FitnessClub.VisitModule.csproj" />
+    <ProjectReference Include="..\FitnessClub.WorkoutModule\FitnessClub.WorkoutModule.csproj" />
   </ItemGroup>
 
   <ItemGroup>

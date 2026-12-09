@@ -1,0 +1,17 @@
+services:
+  test-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: fitnessclub_test
+      POSTGRES_USER: fitnessclub_test
+      POSTGRES_PASSWORD: fitnessclub_test_password
+      TZ: Europe/Moscow
+    ports:
+      - "127.0.0.1:55432:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fitnessclub_test -d fitnessclub_test"]
+      interval: 3s
+      timeout: 3s
+      retries: 40

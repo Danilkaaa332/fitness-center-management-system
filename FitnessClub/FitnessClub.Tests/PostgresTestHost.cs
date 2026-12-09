@@ -10,15 +10,13 @@ namespace FitnessClub.Tests;
 
 public sealed class PostgresFactAttribute : FactAttribute
 {
-    public PostgresFactAttribute()
-    {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FITNESS_TEST_POSTGRES")))
-            Skip = "Для проверки HTTP и PostgreSQL задайте FITNESS_TEST_POSTGRES со строкой подключения к тестовой базе.";
-    }
+    // Интеграционные тесты являются обязательными: отсутствие тестовой БД не должно
+    // превращать успешный dotnet test в запуск только части набора.
 }
 
 internal sealed class PostgresTestHost : IAsyncDisposable
 {
+    private static int _customerSequence;
     private readonly string _base;
     private readonly string _schema = "club_test_" + Guid.NewGuid().ToString("N");
     private readonly string _password = Guid.NewGuid().ToString("N");
@@ -30,7 +28,9 @@ internal sealed class PostgresTestHost : IAsyncDisposable
 
     private PostgresTestHost(bool setup)
     {
-        _base = Environment.GetEnvironmentVariable("FITNESS_TEST_POSTGRES")!;
+        _base = Environment.GetEnvironmentVariable("FITNESS_TEST_POSTGRES") ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(_base))
+            throw new InvalidOperationException("Не задан FITNESS_TEST_POSTGRES. Запустите Test.cmd или укажите строку подключения к отдельной тестовой PostgreSQL.");
         Connection = new NpgsqlConnectionStringBuilder(_base) { SearchPath = _schema, Pooling = false }.ConnectionString;
         _factory = new Factory(Connection, _password, setup);
     }
@@ -102,7 +102,11 @@ internal sealed class PostgresTestHost : IAsyncDisposable
 
     public async Task<CustomerDto> Customer()
     {
-        var response = await Admin.PostAsJsonAsync("/api/customers", new CreateCustomerRequest("Тестовый клиент", "+7 (900) 123-45-67", new DateTime(1999, 2, 3), Guid.NewGuid()));
+        // В одном интеграционном сценарии может понадобиться несколько разных клиентов.
+        // Каждая карточка получает уникальный нормализованный телефон.
+        var sequence = Interlocked.Increment(ref _customerSequence);
+        var phone = "+7900" + sequence.ToString("D7");
+        var response = await Admin.PostAsJsonAsync("/api/customers", new CreateCustomerRequest("Тестовый клиент " + sequence, phone, new DateTime(1999, 2, 3), Guid.NewGuid()));
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var customer = (await response.Content.ReadFromJsonAsync<CustomerDto>())!;
         Assert.Equal($"/api/customers/{customer.Id}", response.Headers.Location!.ToString());
@@ -113,5 +117,14 @@ internal sealed class PostgresTestHost : IAsyncDisposable
         var tariffs = await Admin.GetFromJsonAsync<List<TariffDto>>("/api/tariffs");
         var tariff = tariffs!.Single(t => t.DurationDays == 30);
         return new(Guid.NewGuid(), customer, tariff.Id, ClubRules.Today.AddDays(-5), tariff.Price, tariff.DurationDays, tariff.Name);
+    }
+
+    public async Task<MembershipDto> ActiveMembership(Guid customer, DateTime? startDate = null)
+    {
+        var sale = await Sale(customer);
+        if (startDate.HasValue) sale = sale with { StartDate = startDate.Value.Date };
+        var response = await Admin.PostAsJsonAsync("/api/memberships", sale);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<MembershipDto>())!;
     }
 }
