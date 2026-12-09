@@ -27,10 +27,18 @@ public record SellMembershipRequest(Guid RequestId, Guid CustomerId, Guid Tariff
     [property: JsonConverter(typeof(CalendarDateConverter))] DateTime StartDate, decimal? ExpectedPrice = null, int? ExpectedDays = null, string? ExpectedName = null);
 public record RefundRequest(Guid RequestId, decimal Amount, string Reason);
 public record PeriodReportDto(int MembershipsSold, int Visits, decimal? Sales, decimal? Refunds,
-    decimal? NetRevenue, int SalesWithoutDate);
+    decimal? NetRevenue, int SalesWithoutDate, int WorkoutsCompleted = 0);
 public record AuditEventDto(long Id, DateTimeOffset ChangedAt, string Employee, string Entity, Guid EntityId,
     string Action, string? Before, string? After)
 {
     [JsonIgnore] public DateTimeOffset MoscowTime => ChangedAt.ToOffset(TimeSpan.FromHours(3));
 }
 public class MissingRecordException(string message) : Exception(message);
+
+public record WorkoutRequest(
+    Guid CustomerId,
+    string WorkoutType,
+    [property: JsonConverter(typeof(VisitTimeConverter))] DateTime ScheduledAt,
+    string? Notes = null,
+    long? Version = null
+);

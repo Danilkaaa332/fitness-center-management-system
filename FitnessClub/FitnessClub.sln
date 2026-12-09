@@ -19,6 +19,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FitnessClub.Desktop", "Fitn
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FitnessClub.Persistence", "FitnessClub.Persistence\FitnessClub.Persistence.csproj", "{F3617C92-71E5-4248-AD43-69162EF2B8AC}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FitnessClub.WorkoutModule", "FitnessClub.WorkoutModule\FitnessClub.WorkoutModule.csproj", "{90A9328A-B162-4F7E-B7E3-BA27E7514A8C}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -125,6 +127,18 @@ Global
 		{F3617C92-71E5-4248-AD43-69162EF2B8AC}.Release|x64.Build.0 = Release|Any CPU
 		{F3617C92-71E5-4248-AD43-69162EF2B8AC}.Release|x86.ActiveCfg = Release|Any CPU
 		{F3617C92-71E5-4248-AD43-69162EF2B8AC}.Release|x86.Build.0 = Release|Any CPU
+		{90A9328A-B162-4F7E-B7E3-BA27E7514A8C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{90A9328A-B162-4F7E-B7E3-BA27E7514A8C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{90A9328A-B162-4F7E-B7E3-BA27E7514A8C}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{90A9328A-B162-4F7E-B7E3-BA27E7514A8C}.Debug|x64.Build.0 = Debug|Any CPU
+		{90A9328A-B162-4F7E-B7E3-BA27E7514A8C}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{90A9328A-B162-4F7E-B7E3-BA27E7514A8C}.Debug|x86.Build.0 = Debug|Any CPU
+		{90A9328A-B162-4F7E-B7E3-BA27E7514A8C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{90A9328A-B162-4F7E-B7E3-BA27E7514A8C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{90A9328A-B162-4F7E-B7E3-BA27E7514A8C}.Release|x64.ActiveCfg = Release|Any CPU
+		{90A9328A-B162-4F7E-B7E3-BA27E7514A8C}.Release|x64.Build.0 = Release|Any CPU
+		{90A9328A-B162-4F7E-B7E3-BA27E7514A8C}.Release|x86.ActiveCfg = Release|Any CPU
+		{90A9328A-B162-4F7E-B7E3-BA27E7514A8C}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

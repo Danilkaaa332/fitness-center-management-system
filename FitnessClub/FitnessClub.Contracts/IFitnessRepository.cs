@@ -11,6 +11,13 @@ public interface IFitnessRepository
     bool CancelMembership(Guid id);
     Task<RegisterVisitResult> AddVisitAsync(RegisterVisitRequest request, CancellationToken ct);
     IReadOnlyList<VisitDto> GetVisits();
+
+    // Тренировки
+    WorkoutDto SaveWorkout(WorkoutDto workout, bool create);
+    WorkoutDto? GetWorkout(Guid id);
+    IReadOnlyList<WorkoutDto> GetWorkouts(Guid? customerId = null);
+    bool SetWorkoutStatus(Guid id, string status, long? version);
 }
 
 public class DataConflictException(string message) : Exception(message);
+public sealed class WorkoutMembershipRequiredException(string message) : DataConflictException(message);

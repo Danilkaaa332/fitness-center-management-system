@@ -155,7 +155,7 @@ public sealed partial class PostgresFitnessRepository(NpgsqlDataSource source, F
 
     private static void EnsureCustomerActive(NpgsqlConnection c, NpgsqlTransaction t, Guid id, DateTime start)
     {
-        using var cmd = Command(c, t, "SELECT " + CustomerColumns + " FROM customers WHERE id=$1 AND archived_at IS NULL FOR SHARE", id);
+        using var cmd = Command(c, t, "SELECT " + CustomerColumns + " FROM customers WHERE id=$1 AND archived_at IS NULL FOR UPDATE", id);
         var customer = One(cmd, Customer) ?? throw new MissingRecordException("Клиент не найден.");
         if (customer.Status != CustomerStatuses.Active) throw new DataConflictException("Клиент заблокирован.");
         if (start.Date < customer.BirthDate.Date) throw new ArgumentException("Дата начала раньше даты рождения клиента.");
@@ -170,7 +170,14 @@ public sealed partial class PostgresFitnessRepository(NpgsqlDataSource source, F
     }
     public bool CancelMembership(Guid id) => Write((c, t) =>
     {
-        using var cmd = Command(c, t, "UPDATE memberships SET previous_status=CASE WHEN status='Blocked' THEN previous_status ELSE status END,status='Blocked' WHERE id=$1", id);
+        using var read = Command(c, t, "SELECT status,previous_status FROM memberships WHERE id=$1 FOR UPDATE", id);
+        using var reader = read.ExecuteReader();
+        if (!reader.Read()) return false;
+        var status = reader.GetString(0);
+        reader.Close();
+        if (status == MembershipStatuses.Blocked)
+            throw new DataConflictException("Абонемент уже отменён или заблокирован возвратом.");
+        using var cmd = Command(c, t, "UPDATE memberships SET previous_status=$2,status='Blocked' WHERE id=$1", id, status);
         return cmd.ExecuteNonQuery() == 1;
     });
 
@@ -179,15 +186,26 @@ public sealed partial class PostgresFitnessRepository(NpgsqlDataSource source, F
 
     public MembershipDto RestoreMembership(Guid id) => Write((c, t) =>
     {
-        using var owner = Command(c, t, "SELECT c.id FROM customers c JOIN memberships m ON m.customer_id=c.id WHERE m.id=$1 AND c.archived_at IS NULL FOR SHARE OF c", id);
+        using var owner = Command(c, t, "SELECT c.id FROM customers c JOIN memberships m ON m.customer_id=c.id WHERE m.id=$1 AND c.archived_at IS NULL FOR UPDATE OF c", id);
         if (owner.ExecuteScalar() is null)
         {
             using var checkOwner = Command(c, t, "SELECT 1 FROM memberships WHERE id=$1", id);
             if (checkOwner.ExecuteScalar() is null) throw new MissingRecordException("Абонемент не найден.");
             throw new DataConflictException("Сначала восстановите карточку клиента из архива.");
         }
-        using var locked = Command(c, t, "SELECT id FROM memberships WHERE id=$1 FOR UPDATE", id);
-        locked.ExecuteScalar();
+        using var locked = Command(c, t, "SELECT start_date,end_date,status,previous_status FROM memberships WHERE id=$1 FOR UPDATE", id);
+        using var lockedReader = locked.ExecuteReader();
+        if (!lockedReader.Read()) throw new MissingRecordException("Абонемент не найден.");
+        var endDate = lockedReader.GetFieldValue<DateOnly>(1);
+        var currentStatus = lockedReader.GetString(2);
+        var previousStatus = lockedReader.IsDBNull(3) ? null : lockedReader.GetString(3);
+        lockedReader.Close();
+        if (endDate < DateOnly.FromDateTime(ClubRules.Today))
+            throw new DataConflictException("Нельзя восстановить абонемент после окончания срока действия.");
+        if (currentStatus == MembershipStatuses.Active)
+            throw new DataConflictException("Абонемент уже действует.");
+        if (previousStatus is null && currentStatus == MembershipStatuses.Blocked)
+            throw new DataConflictException("У абонемента нет состояния, которое можно восстановить.");
         using var cmd = Command(c, t, """
             UPDATE memberships SET status=CASE WHEN status='Frozen' THEN 'Active' ELSE coalesce(previous_status,'Active') END,previous_status=NULL
             WHERE id=$1 AND status IN ('Blocked','Frozen') AND NOT EXISTS (SELECT 1 FROM refunds WHERE membership_id=$1 GROUP BY membership_id HAVING sum(amount)>=memberships.price) RETURNING

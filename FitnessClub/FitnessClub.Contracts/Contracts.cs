@@ -100,5 +100,25 @@ public record SummaryReportDto(
     int ActiveMemberships,
     int VisitsTotal,
     int VisitsToday,
-    decimal? RevenueTotal
+    decimal? RevenueTotal,
+    int WorkoutsCompleted = 0
+);
+
+// --- Модуль тренировок (issue #1) ---
+
+public static class WorkoutStatuses
+{
+    public const string Scheduled = "Scheduled";
+    public const string Completed = "Completed";
+    public const string Cancelled = "Cancelled";
+}
+
+public record WorkoutDto(
+    Guid Id,
+    Guid CustomerId,
+    string WorkoutType,
+    [property: JsonConverter(typeof(VisitTimeConverter))] DateTime ScheduledAt,
+    string Status,
+    string? Notes,
+    long Version = 1
 );
