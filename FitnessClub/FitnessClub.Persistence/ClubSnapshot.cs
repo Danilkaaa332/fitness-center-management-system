@@ -15,7 +15,7 @@ public static class ClubSnapshot
         new("memberships", "id,customer_id,type,start_date,end_date,price,status", "sold_at", "NULL"),
         new("visits", "id,customer_id,membership_id,visit_date,status")
     ];
-    private static readonly Table[] Current =
+    private static readonly Table[] Modern =
     [
         new("customers", "id,full_name,phone,birth_date,archived_at,status"),
         new("employees", "id,login,role,enabled", "password_hash", "''"),
@@ -25,10 +25,16 @@ public static class ClubSnapshot
         new("refunds", "id,membership_id,amount,reason,returned_at"),
         new("audit_events", "id,changed_at,actor_id,actor_login,entity,entity_id,action,old_values,new_values")
     ];
+    private static readonly Table[] Current =
+    [
+        .. Modern.Take(5),
+        new("workouts", "id,customer_id,workout_type,scheduled_at,status,notes,version"),
+        .. Modern.Skip(5)
+    ];
     private const string Format = "fitnessclub-data";
     private const int BatchSize = 250;
 
-    private static string Header(bool modern) => JsonSerializer.Serialize(new { format = Format, version = 1, schema = modern ? 2 : 1 });
+    private static string Header(int schema) => JsonSerializer.Serialize(new { format = Format, version = 1, schema });
     private static string RowQuery(Table t) => $"SELECT row_to_json(r)::text FROM (SELECT {t.Columns} FROM {t.Name} ORDER BY id) r";
 
     public static void WriteExportSql(string path)
@@ -37,16 +43,27 @@ public static class ClubSnapshot
         writer.WriteLine(@"\set ON_ERROR_STOP on");
         writer.WriteLine("BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;");
         writer.WriteLine("SET LOCAL TIME ZONE 'UTC';");
-        writer.WriteLine(@"SELECT to_regclass('employees') IS NOT NULL AS modern \gset");
-        foreach (var modern in new[] { true, false })
+        writer.WriteLine(@"SELECT to_regclass('employees') IS NOT NULL AS modern, to_regclass('workouts') IS NOT NULL AS has_workouts \gset");
+        writer.WriteLine(@"\if :has_workouts");
+        writer.WriteLine($"SELECT '{Header(3)}';");
+        foreach (var table in Current)
         {
-            writer.WriteLine(modern ? @"\if :modern" : @"\else");
-            writer.WriteLine($"SELECT '{Header(modern)}';");
-            foreach (var table in modern ? Current : Legacy)
-            {
-                writer.WriteLine($"SELECT '{{\"table\":\"{table.Name}\",\"rows\":' || count(*)::text || '}}' FROM {table.Name};");
-                writer.WriteLine(RowQuery(table) + ";");
-            }
+            writer.WriteLine($"SELECT '{{\"table\":\"{table.Name}\",\"rows\":' || count(*)::text || '}}' FROM {table.Name};");
+            writer.WriteLine(RowQuery(table) + ";");
+        }
+        writer.WriteLine(@"\elif :modern");
+        writer.WriteLine($"SELECT '{Header(2)}';");
+        foreach (var table in Modern)
+        {
+            writer.WriteLine($"SELECT '{{\"table\":\"{table.Name}\",\"rows\":' || count(*)::text || '}}' FROM {table.Name};");
+            writer.WriteLine(RowQuery(table) + ";");
+        }
+        writer.WriteLine(@"\else");
+        writer.WriteLine($"SELECT '{Header(1)}';");
+        foreach (var table in Legacy)
+        {
+            writer.WriteLine($"SELECT '{{\"table\":\"{table.Name}\",\"rows\":' || count(*)::text || '}}' FROM {table.Name};");
+            writer.WriteLine(RowQuery(table) + ";");
         }
         writer.WriteLine(@"\endif");
         writer.WriteLine("SELECT '{\"complete\":true}';");
@@ -68,10 +85,14 @@ public static class ClubSnapshot
             using (var timezone = new NpgsqlCommand("SET LOCAL TIME ZONE 'UTC'", db, tx)) timezone.ExecuteNonQuery();
             using var detect = new NpgsqlCommand("SELECT to_regclass('employees') IS NOT NULL", db, tx);
             var modern = (bool)detect.ExecuteScalar()!;
+            using var workoutDetect = new NpgsqlCommand("SELECT to_regclass('workouts') IS NOT NULL", db, tx);
+            var hasWorkouts = (bool)workoutDetect.ExecuteScalar()!;
+            var schema = hasWorkouts ? 3 : modern ? 2 : 1;
+            var selectedTables = schema switch { 1 => Legacy, 2 => Modern, _ => Current };
             using (var writer = new StreamWriter(new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None), new UTF8Encoding(false)) { NewLine = "\n" })
             {
-                writer.WriteLine(Header(modern));
-                foreach (var table in modern ? Current : Legacy)
+                writer.WriteLine(Header(schema));
+                foreach (var table in selectedTables)
                 {
                     using var count = new NpgsqlCommand($"SELECT count(*) FROM {table.Name}", db, tx);
                     writer.WriteLine(JsonSerializer.Serialize(new { table = table.Name, rows = (long)count.ExecuteScalar()! }));
@@ -97,13 +118,15 @@ public static class ClubSnapshot
         var h = header.RootElement;
         if (h.GetProperty("format").GetString() != Format || h.GetProperty("version").GetInt32() != 1)
             throw new InvalidDataException("Неизвестный формат снимка FitnessClub.");
-        var tables = h.GetProperty("schema").GetInt32() switch
+        var schema = h.GetProperty("schema").GetInt32();
+        var tables = schema switch
         {
-            1 => Legacy, 2 => Current, _ => throw new InvalidDataException("Версия схемы снимка не поддерживается.")
+            1 => Legacy, 2 => Modern, 3 => Current,
+            _ => throw new InvalidDataException("Версия схемы снимка не поддерживается.")
         };
         var audited = Current.Where(t => t.Name != "audit_events").ToArray();
         foreach (var t in audited) Sql(db, tx, $"ALTER TABLE {t.Name} DISABLE TRIGGER USER");
-        if (tables == Current) Sql(db, tx, "DELETE FROM tariffs");
+        if (schema >= 2) Sql(db, tx, "DELETE FROM tariffs");
         foreach (var table in tables)
         {
             using var section = Line(input);
@@ -116,6 +139,10 @@ public static class ClubSnapshot
         if (!footer.RootElement.GetProperty("complete").GetBoolean() || input.ReadLine() != null)
             throw new InvalidDataException("Некорректное окончание снимка базы.");
 
+        // During bulk import user triggers are disabled for performance. Re-check the
+        // business invariants explicitly before restoring normal trigger behaviour.
+        ValidateImportedBusinessRules(db, tx);
+
         Sql(db, tx, """
             SELECT setval(pg_get_serial_sequence('audit_events','id'), coalesce(max(id),1), max(id) IS NOT NULL)
             FROM audit_events
@@ -126,6 +153,39 @@ public static class ClubSnapshot
             UPDATE memberships m SET status='Blocked', previous_status=NULL
             WHERE status <> 'Blocked' AND EXISTS (SELECT 1 FROM refunds r WHERE r.membership_id=m.id GROUP BY r.membership_id HAVING sum(r.amount)>=m.price)
             """);
+    }
+
+    private static void ValidateImportedBusinessRules(NpgsqlConnection db, NpgsqlTransaction tx)
+    {
+        using (var duplicatePhones = new NpgsqlCommand("""
+            SELECT EXISTS (
+                SELECT fitness_normalize_phone(phone)
+                FROM customers
+                WHERE archived_at IS NULL AND fitness_normalize_phone(phone) <> ''
+                GROUP BY fitness_normalize_phone(phone)
+                HAVING count(*) > 1
+            )
+            """, db, tx))
+        {
+            if ((bool)duplicatePhones.ExecuteScalar()!)
+                throw new InvalidDataException("Снимок содержит дубли неархивированных карточек клиентов по нормализованному телефону. Исправьте дубли в исходной базе и создайте резервную копию повторно.");
+        }
+
+        using (var overlappingMemberships = new NpgsqlCommand("""
+            SELECT EXISTS (
+                SELECT 1
+                FROM memberships a
+                JOIN memberships b ON b.customer_id = a.customer_id AND b.id > a.id
+                WHERE a.status IN ('Active','Frozen')
+                  AND b.status IN ('Active','Frozen')
+                  AND a.start_date <= b.end_date
+                  AND a.end_date >= b.start_date
+            )
+            """, db, tx))
+        {
+            if ((bool)overlappingMemberships.ExecuteScalar()!)
+                throw new InvalidDataException("Снимок содержит пересекающиеся активные или замороженные абонементы одного клиента. Исправьте данные в исходной базе и создайте резервную копию повторно.");
+        }
     }
 
     private static void LoadRows(StreamReader input, Table table, long count, NpgsqlConnection db, NpgsqlTransaction tx)

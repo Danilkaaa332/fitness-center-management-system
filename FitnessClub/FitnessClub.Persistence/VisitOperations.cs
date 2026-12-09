@@ -59,9 +59,17 @@ public sealed partial class PostgresFitnessRepository
         { return new(false, FitnessErrorCodes.DuplicateVisit); }
     }
 
-    public bool CancelVisit(Guid id) => Write((c, t) =>
+    public bool CancelVisit(Guid id, long? version) => Write((c, t) =>
     {
-        using var cmd = Command(c, t, "UPDATE visits SET status='Cancelled' WHERE id=$1", id);
-        return cmd.ExecuteNonQuery() == 1;
+        using var read = Command(c, t, "SELECT " + VisitColumns + " FROM visits WHERE id=$1 FOR UPDATE", id);
+        var current = One(read, Visit) ?? throw new MissingRecordException("Посещение не найдено.");
+        if (version is null or <= 0 || version != current.Version)
+            throw new DataConflictException("Посещение изменено другим сотрудником. Обновите список и повторите отмену.");
+        if (current.Status != VisitStatuses.Registered)
+            throw new DataConflictException("Посещение уже отменено. Повторная отмена не требуется.");
+        using var cmd = Command(c, t, "UPDATE visits SET status='Cancelled' WHERE id=$1 AND status='Registered'", id);
+        if (cmd.ExecuteNonQuery() != 1)
+            throw new DataConflictException("Состояние посещения изменилось. Обновите список.");
+        return true;
     });
 }

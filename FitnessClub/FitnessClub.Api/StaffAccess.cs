@@ -102,7 +102,7 @@ internal static class StaffAccess
                 new Claim(ClaimTypes.Role,user.Role),new Claim("version",account.Version.ToString(CultureInfo.InvariantCulture)) };
             await http.SignInAsync(Scheme, new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme)));
             return Results.Ok(user);
-        }).RequireRateLimiting("login");
+        }).AllowAnonymous().RequireRateLimiting("login");
         api.MapPost("/auth/logout", async (HttpContext http) => { await http.SignOutAsync(Scheme); return Results.NoContent(); });
         api.MapGet("/auth/me", (HttpContext http, PostgresFitnessRepository db) =>
             Current(http.User) is { } current && db.GetAccount(current.Id) is { } account

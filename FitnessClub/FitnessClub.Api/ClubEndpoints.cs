@@ -61,7 +61,8 @@ internal static class ClubEndpoints
             VisitResponse(await s.RegisterVisitAsync(r, ct), true));
         visits.MapPut("/{id:guid}", async (Guid id, PostgresFitnessRepository db, RegisterVisitRequest r, CancellationToken ct) =>
             VisitResponse(await db.SaveVisitAsync(id, r, ct), false));
-        visits.MapPost("/{id:guid}/cancel", (Guid id, PostgresFitnessRepository db) => db.CancelVisit(id) ? Results.NoContent() : Results.NotFound());
+        visits.MapPost("/{id:guid}/cancel", (Guid id, long? version, PostgresFitnessRepository db) =>
+            db.CancelVisit(id, version) ? Results.NoContent() : Results.NotFound());
 
         api.MapGet("/reports/summary", (PostgresFitnessRepository db, ClaimsPrincipal user) => db.GetSummary(user.IsInRole(StaffRoles.Admin)));
         api.MapGet("/reports/period", (PostgresFitnessRepository db, ClaimsPrincipal user, DateOnly from, DateOnly to) =>
