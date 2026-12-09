@@ -1,0 +1,20 @@
+digraph G { rankdir=LR; graph [bgcolor="white", pad="0.25", nodesep="0.35", ranksep="0.55", fontname="DejaVu Sans", fontsize=12, labelloc="t", labeljust="c"];
+node [shape=box, style="rounded,filled", fillcolor="#f4f7fb", color="#60758b", fontname="DejaVu Sans", fontsize=10, margin="0.14,0.09"];
+edge [color="#52677d", penwidth=1.2, arrowsize=0.75, fontname="DejaVu Sans", fontsize=9];
+ node [shape=box,style="rounded,filled",fillcolor="#f4f7fb",color="#60758b",fontname="DejaVu Sans",fontsize=10];
+ user [label="Admin / Reception\n(cookie session)",fillcolor="#eaf3ff"];
+ api [label="GET /api/reports/summary\nGET /api/reports/period?from&to"];
+ auth [shape=diamond,label="Role Admin?",fillcolor="#fff6e8"];
+ query [label="ReportQueries.cs\nSQL aggregates PostgreSQL"];
+ db [shape=cylinder,label="customers / memberships / visits\nrefunds / workouts",fillcolor="#f3efff"];
+ all [label="Summary + period metrics\nSales / Refunds / NetRevenue\nWorkoutsCompleted",fillcolor="#eaf8ef"];
+ partial [label="Operational metrics\nfinancial fields = null",fillcolor="#eaf8ef"];
+ error [label="400: invalid / future date",fillcolor="#fff0ef"];
+ user -> api -> auth;
+ auth -> query [label="Admin: finance=true"];
+ auth -> query [label="Reception: finance=false"];
+ query -> db;
+ db -> all [label="Admin"];
+ db -> partial [label="Reception"];
+ api -> error [style=dashed,label="invalid dates"];
+}

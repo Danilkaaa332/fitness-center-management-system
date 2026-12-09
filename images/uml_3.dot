@@ -1,0 +1,18 @@
+digraph G { rankdir=TB; graph [bgcolor="white", pad="0.25", nodesep="0.35", ranksep="0.55", fontname="DejaVu Sans", fontsize=12, labelloc="t", labeljust="c"];
+node [shape=box, style="rounded,filled", fillcolor="#f4f7fb", color="#60758b", fontname="DejaVu Sans", fontsize=10, margin="0.14,0.09"];
+edge [color="#52677d", penwidth=1.2, arrowsize=0.75, fontname="DejaVu Sans", fontsize=9];
+ node [shape=box,style="rounded,filled",fillcolor="#f4f7fb",color="#60758b",fontname="DejaVu Sans",fontsize=10];
+ start [label="Сотрудник в WPF\nWorkoutsView / WorkoutsViewModel",fillcolor="#eaf3ff"];
+ api [label="POST / PUT /workouts\nWorkoutEndpoints + cookie auth"];
+ service [label="WorkoutService\nПроверка полей, Version, статуса"];
+ repo [label="WorkoutOperations\nтранзакция + блокировки строк"];
+ customer [shape=diamond,label="Клиент Active\nи не в архиве?",fillcolor="#fff6e8"];
+ db [shape=cylinder,label="PostgreSQL: workouts\nversion + audit trigger",fillcolor="#f3efff"];
+ ok [label="201 Created / 200 OK\nобновлённый WorkoutDto",fillcolor="#eaf8ef"];
+ conflict [label="400 / 404 / 409\nошибка валидации/состояния/версии",fillcolor="#fff0ef"];
+ start -> api -> service -> repo -> customer;
+ customer -> db [label="да: сохранить/изменить"];
+ customer -> conflict [label="нет"];
+ db -> ok [label="актуальная запись"];
+ db -> conflict [label="нет / версия устарела"];
+}

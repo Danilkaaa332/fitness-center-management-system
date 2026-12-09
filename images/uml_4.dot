@@ -1,0 +1,16 @@
+digraph G { rankdir=TB; graph [bgcolor="white", pad="0.25", nodesep="0.35", ranksep="0.55", fontname="DejaVu Sans", fontsize=12, labelloc="t", labeljust="c"];
+node [shape=box, style="rounded,filled", fillcolor="#f4f7fb", color="#60758b", fontname="DejaVu Sans", fontsize=10, margin="0.14,0.09"];
+edge [color="#52677d", penwidth=1.2, arrowsize=0.75, fontname="DejaVu Sans", fontsize=9];
+ node [shape=box,style="rounded,filled",fillcolor="#f4f7fb",color="#60758b",fontname="DejaVu Sans",fontsize=10];
+ wpf [label="WPF: VisitViewModel"];
+ endpoint [label="POST /api/visits\nPUT /api/visits/<built-in function id>\nPOST /api/visits/<built-in function id>/cancel?version=n"];
+ service [label="VisitService / PostgresFitnessRepository"];
+ checks [label="Проверить клиента, владельца\nабонемента, статус и даты",fillcolor="#fff6e8"];
+ tx [label="Транзакция; SELECT ... FOR UPDATE\nдля edit/cancel; сверка Version"];
+ db [shape=cylinder,label="PostgreSQL visits\npartial unique index\nux_visits_customer_day",fillcolor="#f3efff"];
+ success [label="201 / 200 / 204\nзапись сохранена",fillcolor="#eaf8ef"];
+ conflict [label="400 / 404 / 409\nошибка или конфликт версии",fillcolor="#fff0ef"];
+ wpf -> endpoint -> service -> checks -> tx -> db;
+ db -> success [label="OK"];
+ db -> conflict [label="дубликат / stale / cancelled"];
+}

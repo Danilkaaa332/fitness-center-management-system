@@ -1,0 +1,18 @@
+digraph G { rankdir=TB; graph [bgcolor="white", pad="0.25", nodesep="0.35", ranksep="0.55", fontname="DejaVu Sans", fontsize=12, labelloc="t", labeljust="c"];
+node [shape=box, style="rounded,filled", fillcolor="#f4f7fb", color="#60758b", fontname="DejaVu Sans", fontsize=10, margin="0.14,0.09"];
+edge [color="#52677d", penwidth=1.2, arrowsize=0.75, fontname="DejaVu Sans", fontsize=9];
+ node [shape=box,style="rounded,filled",fillcolor="#f4f7fb",color="#60758b",fontname="DejaVu Sans",fontsize=10];
+ request [label="POST membership sale / cancel / restore\nили клиент: create / archive / restore"];
+ api [label="API + Persistence\nтранзакция и блокировка строки клиента"];
+ membership [label="Миграция 008: BEFORE INSERT/UPDATE\nActive/Frozen dates inclusive, no overlap",fillcolor="#eaf3ff"];
+ phone [label="Миграция 008: нормализация телефона\nуникальность неархивированных карточек",fillcolor="#eaf3ff"];
+ refund [label="Возвраты / восстановление\npartial: разрешено до expiry\nfull: Blocked, restore запрещён",fillcolor="#fff6e8"];
+ db [shape=cylinder,label="PostgreSQL: customers / memberships / refunds",fillcolor="#f3efff"];
+ result [label="Сохранено" ,fillcolor="#eaf8ef"];
+ error [label="409 Conflict\nDUPLICATE_CUSTOMER_PHONE\nMEMBERSHIP_PERIOD_OVERLAP / business conflict",fillcolor="#fff0ef"];
+ request -> api;
+ api -> membership; api -> phone; api -> refund;
+ membership -> db; phone -> db; refund -> db;
+ db -> result [label="ограничения пройдены"];
+ db -> error [label="дубликат / пересечение / invalid restore"];
+}

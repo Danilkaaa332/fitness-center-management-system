@@ -1,0 +1,11 @@
+digraph G { rankdir=LR; graph [bgcolor="white", pad="0.25", nodesep="0.35", ranksep="0.55", fontname="DejaVu Sans", fontsize=12, labelloc="t", labeljust="c"];
+node [shape=box, style="rounded,filled", fillcolor="#f4f7fb", color="#60758b", fontname="DejaVu Sans", fontsize=10, margin="0.14,0.09"];
+edge [color="#52677d", penwidth=1.2, arrowsize=0.75, fontname="DejaVu Sans", fontsize=9];
+ node [shape=box,style="rounded,filled",fillcolor="#f4f7fb",color="#60758b",fontname="DejaVu Sans",fontsize=9,margin="0.12,0.07"];
+ desktop [label="Desktop\nWPF"]; api [label="Api\nMinimal API"]; contracts [label="Contracts\nDTO / interfaces"]; customer [label="CustomerModule"]; membership [label="MembershipModule"]; visit [label="VisitModule"]; workout [label="WorkoutModule"]; persistence [label="Persistence\nNpgsql"]; tests [label="Tests\nxUnit + TestHost",fillcolor="#fff6e8"]; postgres [shape=cylinder,label="PostgreSQL 17",fillcolor="#f3efff"];
+ desktop -> contracts; desktop -> api [style=dashed,label="HTTP (runtime)"];
+ api -> contracts; api -> customer; api -> membership; api -> visit; api -> workout; api -> persistence;
+ customer -> contracts; membership -> contracts; visit -> contracts; workout -> contracts; persistence -> contracts;
+ persistence -> postgres;
+ tests -> api; tests -> contracts; tests -> customer; tests -> membership; tests -> visit; tests -> workout; tests -> persistence;
+}

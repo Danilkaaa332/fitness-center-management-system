@@ -1,0 +1,13 @@
+digraph G { rankdir=LR; graph [bgcolor="white", pad="0.25", nodesep="0.35", ranksep="0.55", fontname="DejaVu Sans", fontsize=12, labelloc="t", labeljust="c"];
+node [shape=box, style="rounded,filled", fillcolor="#f4f7fb", color="#60758b", fontname="DejaVu Sans", fontsize=10, margin="0.14,0.09"];
+edge [color="#52677d", penwidth=1.2, arrowsize=0.75, fontname="DejaVu Sans", fontsize=9];
+ subgraph cluster_client { label="Клиент"; color="#91a8bf"; desktop [label="FitnessClub.Desktop\nWPF / .NET 9\nViews + ViewModels + ApiClient", fillcolor="#eaf3ff"]; }
+ subgraph cluster_server { label="Сервер"; color="#91a8bf"; api [label="FitnessClub.Api\nASP.NET Core Minimal API\nAuth / DI / HTTP endpoints", fillcolor="#eaf3ff"]; contracts [label="FitnessClub.Contracts\nDTO / интерфейсы / правила"]; customer [label="CustomerModule"]; membership [label="MembershipModule"]; visit [label="VisitModule"]; workout [label="WorkoutModule"]; persistence [label="FitnessClub.Persistence\nNpgsql / SQL migrations\nReports / snapshots", fillcolor="#eaf8ef"]; }
+ db [shape=cylinder,label="PostgreSQL 17\ncustomers / memberships / visits\nworkouts / refunds / employees / audit",fillcolor="#f3efff"];
+ tests [label="FitnessClub.Tests\nxUnit / TestHost / PostgreSQL",fillcolor="#fff6e8"];
+ desktop -> api [label="HTTP + cookie / JSON"];
+ api -> contracts; api -> customer; api -> membership; api -> visit; api -> workout; api -> persistence;
+ customer -> contracts; membership -> contracts; visit -> contracts; workout -> contracts; persistence -> contracts;
+ persistence -> db [label="SQL / транзакции"];
+ tests -> api [style=dashed,label="API tests"]; tests -> db [style=dashed,label="изоляция схемой"];
+}
