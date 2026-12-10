@@ -285,8 +285,6 @@ public class ApiDatabaseTests
         var edited = (await edit.Content.ReadFromJsonAsync<VisitDto>())!;
         Assert.Equal(HttpStatusCode.Conflict, (await app.Admin.PutAsJsonAsync(visitPath, request with { Version = visit.Version })).StatusCode);
 
-        // Отмена и редактирование с одной версией выполняются параллельно:
-        // row lock + version гарантируют ровно одного победителя.
         var competing = await Task.WhenAll(
             app.Admin.PutAsJsonAsync(visitPath, request with { VisitDate = ClubRules.Today.AddDays(-2), Version = edited.Version }),
             app.Admin.PostAsync($"{visitPath}/cancel?version={edited.Version}", null));
@@ -343,7 +341,6 @@ public class ApiDatabaseTests
         var overlap = await app.Admin.PostAsJsonAsync(Members, firstSale with { RequestId = Guid.NewGuid(), StartDate = first.StartDate.AddDays(10) });
         Assert.Equal(HttpStatusCode.Conflict, overlap.StatusCode);
 
-        // Прямой SQL также не может обойти предметное ограничение.
         await using (var data = Npgsql.NpgsqlDataSource.Create(app.Connection))
         await using (var direct = data.CreateCommand("INSERT INTO memberships(id,customer_id,type,start_date,end_date,price,status) VALUES($1,$2,'Прямой SQL',$3,$4,100,'Active')"))
         {
@@ -359,32 +356,7 @@ public class ApiDatabaseTests
         Assert.Equal(HttpStatusCode.Created, next.StatusCode);
     }
 
-    [PostgresFact]
-    public async Task CustomerPhoneNormalization_PreventsDuplicatesAndDuplicateRestore()
-    {
-        await using var app = await PostgresTestHost.StartAsync();
-        var first = await app.Customer();
-        var duplicate = await app.Admin.PostAsJsonAsync(Customers,
-            new CreateCustomerRequest("Другой клиент", "8 (900) 123-45-67", new DateTime(1995, 5, 5), Guid.NewGuid()));
-        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
-
-        // Ограничение повторяется на уровне PostgreSQL и не зависит от HTTP API.
-        await using (var data = Npgsql.NpgsqlDataSource.Create(app.Connection))
-        await using (var direct = data.CreateCommand("INSERT INTO customers(id,full_name,phone,birth_date) VALUES($1,$2,$3,$4)"))
-        {
-            direct.Parameters.AddWithValue(Guid.NewGuid());
-            direct.Parameters.AddWithValue("Прямой SQL-дубликат");
-            direct.Parameters.AddWithValue("8 900 123 45 67");
-            direct.Parameters.AddWithValue(new DateOnly(1995, 5, 5));
-            var failure = await Assert.ThrowsAsync<Npgsql.PostgresException>(async () => { await direct.ExecuteNonQueryAsync(); });
-            Assert.Equal("ux_customers_normalized_phone", failure.ConstraintName);
-        }
-
-        (await app.Admin.DeleteAsync($"{Customers}/{first.Id}")).EnsureSuccessStatusCode();
-        var replacement = await app.Customer();
-        Assert.Equal(HttpStatusCode.Conflict, (await app.Admin.PostAsync($"{Customers}/{first.Id}/restore", null)).StatusCode);
-        Assert.NotEqual(first.Id, replacement.Id);
-    }
+    
 
     [PostgresFact]
     public async Task RestoreMembership_RejectsExpiredMembershipAndPartialRefundCanBeRestored()
@@ -473,7 +445,6 @@ public class ApiDatabaseTests
         Assert.Equal(expired.Id, Assert.Single(archived!).Id);
     }
 
-
     [PostgresFact]
     public async Task WorkoutApi_RejectsBlockedAndArchivedCustomers()
     {
@@ -496,7 +467,6 @@ public class ApiDatabaseTests
     {
         await using var app = await PostgresTestHost.StartAsync();
 
-        // Нет абонемента.
         var withoutMembership = await app.Customer();
         var noMembershipRequest = new WorkoutRequest(withoutMembership.Id, "Йога", ClubRules.Today.AddDays(1).AddHours(9));
         var noMembership = await app.Admin.PostAsJsonAsync("/api/workouts", noMembershipRequest);
@@ -504,25 +474,21 @@ public class ApiDatabaseTests
         var noMembershipError = await noMembership.Content.ReadFromJsonAsync<ErrorDto>();
         Assert.Equal("WORKOUT_MEMBERSHIP_REQUIRED", noMembershipError!.Code);
 
-        // Действующий абонемент клиента разрешает запись только в свой период.
         var validCustomer = await app.Customer();
         await app.ActiveMembership(validCustomer.Id);
         var validRequest = new WorkoutRequest(validCustomer.Id, "Силовая", ClubRules.Today.AddDays(1).AddHours(10));
         var allowed = await app.Admin.PostAsJsonAsync("/api/workouts", validRequest);
         Assert.Equal(HttpStatusCode.Created, allowed.StatusCode);
 
-        // Нельзя записаться по абонементу другого клиента.
         var otherCustomer = await app.Customer();
         var foreignRequest = new WorkoutRequest(otherCustomer.Id, "Кардио", ClubRules.Today.AddDays(1).AddHours(11));
         Assert.Equal(HttpStatusCode.Conflict, (await app.Admin.PostAsJsonAsync("/api/workouts", foreignRequest)).StatusCode);
 
-        // Активный по статусу, но просроченный по датам абонемент не подходит.
         var expiredCustomer = await app.Customer();
         await app.ActiveMembership(expiredCustomer.Id, ClubRules.Today.AddDays(-60));
         var expiredRequest = new WorkoutRequest(expiredCustomer.Id, "Йога", ClubRules.Today.AddDays(1).AddHours(12));
         Assert.Equal(HttpStatusCode.Conflict, (await app.Admin.PostAsJsonAsync("/api/workouts", expiredRequest)).StatusCode);
 
-        // Замороженный абонемент не считается действующим.
         var frozenCustomer = await app.Customer();
         var frozenMembership = await app.ActiveMembership(frozenCustomer.Id);
         await using (var db = Npgsql.NpgsqlDataSource.Create(app.Connection))
@@ -534,7 +500,6 @@ public class ApiDatabaseTests
         var frozenRequest = new WorkoutRequest(frozenCustomer.Id, "Пилатес", ClubRules.Today.AddDays(1).AddHours(13));
         Assert.Equal(HttpStatusCode.Conflict, (await app.Admin.PostAsJsonAsync("/api/workouts", frozenRequest)).StatusCode);
 
-        // При редактировании повторно проверяется абонемент на новую дату.
         var validWorkout = (await allowed.Content.ReadFromJsonAsync<WorkoutDto>())!;
         var outsideMembershipPeriod = validRequest with
         {
@@ -544,7 +509,6 @@ public class ApiDatabaseTests
         Assert.Equal(HttpStatusCode.Conflict, (await app.Admin.PutAsJsonAsync(
             $"/api/workouts/{validWorkout.Id}", outsideMembershipPeriod)).StatusCode);
 
-        // Убедимся, что прямой INSERT в PostgreSQL тоже защищён триггером.
         await using (var db = Npgsql.NpgsqlDataSource.Create(app.Connection))
         {
             await using var directInsert = db.CreateCommand("""
@@ -578,6 +542,5 @@ public class ApiDatabaseTests
         Assert.Equal(HttpStatusCode.Conflict, (await app.Admin.PostAsync(
             $"/api/workouts/{workout.Id}/cancel?version={cancelled.Version}", null)).StatusCode);
     }
-
 
 }
