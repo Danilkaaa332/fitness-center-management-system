@@ -562,7 +562,7 @@ dotnet run --project .\FitnessClub.Desktop\FitnessClub.Desktop.csproj
 
 ## 15.3. Сборка и запуск
 
-Из папки `FitnessClub` выполните `dotnet build FitnessClub.sln -c Release` и `dotnet test FitnessClub.Tests/FitnessClub.Tests.csproj -c Release`. Для полного прогона укажите `FITNESS_TEST_POSTGRES`.
+Для проверки откройте `FitnessClub.sln` в Visual Studio, запустите `Start-TestDatabase.cmd`, выберите `FitnessClub.runsettings` в настройках выполнения решения и выполните все тесты через Test Explorer. Сборку можно выполнить командой `dotnet build FitnessClub.sln -c Release`.
 
 ---
 
@@ -781,4 +781,4 @@ WPF отправляет HTTP-запросы асинхронно. Таймау�
 
 ## Актуализация этапа по итоговой версии репозитория
 
-Первоначальные проектные решения сохранены как исторический материал. В итоговом решении используется стек C# / .NET 9, WPF, ASP.NET Core Minimal API, Npgsql и PostgreSQL 17; ранее рассматривавшиеся FastAPI и SQLAlchemy не входят в исполняемую версию. Функциональный перечень дополнен тренировками: модуль `FitnessClub.WorkoutModule`, таблица `workouts`, маршруты `/api/workouts...` и WPF-раздел «Тренировки». Список проектов и зависимости приведены в `docs/modules.md` и `docs/architecture.md`. Результаты сборки и тестов окончательной версии подтверждаются только отдельным запуском `FitnessClub\Test.cmd` и TRX-отчётом, а не историческими скриншотами этапа.
+Первоначальные проектные решения сохранены как исторический материал. В итоговом решении используется стек C# / .NET 9, WPF, ASP.NET Core Minimal API, Npgsql и PostgreSQL 17; ранее рассматривавшиеся FastAPI и SQLAlchemy не входят в исполняемую версию. Функциональный перечень дополнен тренировками: модуль `FitnessClub.WorkoutModule`, таблица `workouts`, маршруты `/api/workouts...` и WPF-раздел «Тренировки». Список проектов и зависимости приведены в `docs/modules.md` и `docs/architecture.md`. Результаты сборки и тестов окончательной версии подтверждаются запуском полного набора в Visual Studio Test Explorer с выбранным `FitnessClub.runsettings` и запущенной отдельной тестовой БД, а не историческими скриншотами этапа.

@@ -1,40 +1,20 @@
 # Стратегия тестирования и воспроизводимый запуск
 
-## 1. Обязательный полный прогон
+## 1. Полный прогон через Visual Studio
 
-Для полного прогона необходимы Windows 10/11, Docker Desktop с Compose v2, .NET SDK 9.x и доступ к скачиванию `postgres:17` при первом запуске.
+Все тесты запускаются через **Visual Studio Test Explorer**. Для полного прогона нужны Windows 10/11, Visual Studio с поддержкой .NET 9, .NET SDK 9.0 или новее, Docker Desktop с Compose v2 и доступ к скачиванию образа `postgres:17` при первом запуске.
 
-Из каталога `FitnessClub` запустите:
+Порядок запуска:
 
-```powershell
-.\Test.cmd
-```
+1. Запустите Docker Desktop.
+2. Из каталога `FitnessClub` запустите `Start-TestDatabase.cmd` и дождитесь сообщения о готовности PostgreSQL на `127.0.0.1:55432`. Этот файл запускает только отдельную тестовую БД.
+3. В Visual Studio выберите **Тест → Настройка параметров выполнения → Выберите файл RUNSETTINGS на уровне решения** и укажите `FitnessClub.runsettings` рядом с `FitnessClub.sln`.
+4. Выполните **Тест → Запуск всех тестов** в Test Explorer. `FitnessClub.runsettings` передаст тестовому процессу `FITNESS_TEST_POSTGRES` со строкой подключения к отдельной БД `fitnessclub_test`.
+5. После завершения тестов запустите `Stop-TestDatabase.cmd`. Скрипт остановит контейнер и удалит временный том тестовой БД.
 
-Скрипт `scripts/Test.ps1`:
+Всего в текущем наборе 54 теста: 36 unit-тестов и 18 PostgreSQL-интеграционных тестов. При отсутствии тестовой БД или невыбранном `FitnessClub.runsettings` интеграционные тесты с атрибутом `[PostgresFact]` получают статус **Skipped** с причиной; это не является успешным выполнением полного набора.
 
-1. проверяет наличие Docker Desktop/Engine и .NET SDK 9.x;
-2. запускает отдельную тестовую PostgreSQL из `compose.test.yaml` на `127.0.0.1:55432`;
-3. задаёт `FITNESS_TEST_POSTGRES` на базу `fitnessclub_test`, не связанную с рабочей БД;
-4. выполняет `dotnet restore`, Release build решения и `dotnet test` полного решения;
-5. сохраняет TRX в `TestResults/fitnessclub-tests.trx` и выводит фактические значения total/passed/failed/notExecuted;
-6. удаляет тестовый контейнер и его временный том и очищает переменную окружения.
-
-При прямом запуске интеграционных тестов без `FITNESS_TEST_POSTGRES` они завершаются явной ошибкой с инструкцией. В `PostgresFactAttribute` больше нет логики автоматического пропуска. Это предотвращает ложный зелёный результат запуска только модульной части.
-
-Ручной эквивалент:
-
-```powershell
-docker compose -p fitnessclub-test -f compose.test.yaml up -d --wait
-$env:FITNESS_TEST_POSTGRES = 'Host=127.0.0.1;Port=55432;Database=fitnessclub_test;Username=fitnessclub_test;Password=fitnessclub_test_password;Pooling=false'
-dotnet restore FitnessClub.sln
-dotnet build FitnessClub.sln -c Release --no-restore
-dotnet test FitnessClub.sln -c Release --no-build --logger 'trx;LogFileName=fitnessclub-tests.trx'
-# После завершения тестов:
-docker compose -p fitnessclub-test -f compose.test.yaml down --volumes
-Remove-Item Env:\FITNESS_TEST_POSTGRES
-```
-
-Никогда не указывайте рабочую базу в `FITNESS_TEST_POSTGRES`. Тесты создают случайную схему `club_test_<GUID>` и очищают её. Контейнер использует отдельный ephemeral volume/tmpfs, не монтирует рабочий том приложения.
+`Start-TestDatabase.cmd` и `Stop-TestDatabase.cmd` служат только для управления тестовой PostgreSQL. Сборка и запуск тестов выполняются из Visual Studio. Не указывайте рабочую базу в `FITNESS_TEST_POSTGRES`.
 
 ## 2. Набор unit-тестов
 
@@ -118,4 +98,4 @@ Workout request проверяет клиента, вид 1–100 символо
 
 ## 7. Состояние проверки текущего архива
 
-В текущих исходниках статически обнаружено 36 методов `[Fact]` и 19 методов `[PostgresFact]` — всего 55 тестовых методов. Это количество деклараций, а не число успешных запусков. ZIP-архив не содержит протокола выполнения окончательной версии. Нельзя считать исходное количество тестов доказательством успешного прогона. Результат приёмки подтверждается после `Test.cmd`: сохранить консольный вывод и `FitnessClub/TestResults/fitnessclub-tests.trx`; в нём должны быть `failed=0`, `notExecuted=0`. Тесты в этом документе не помечаются успешными до фактического выполнения.
+В текущих исходниках статически обнаружено 36 методов `[Fact]` и 18 методов `[PostgresFact]` — всего 54 тестовых метода. Это количество деклараций, а не число успешных запусков. ZIP-архив не содержит протокола выполнения окончательной версии. Нельзя считать исходное количество тестов доказательством успешного прогона. Результат приёмки подтверждается полным запуском из Visual Studio Test Explorer: должны быть выполнены все 54 теста, без ошибок и пропусков. Сохраните результаты запуска Test Explorer; при запуске без тестовой БД 18 интеграционных тестов будут пропущены с пояснением.

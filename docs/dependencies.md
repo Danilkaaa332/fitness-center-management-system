@@ -30,7 +30,7 @@
 
 В обычном запуске пользователю требуются Docker Desktop/Compose v2 и доступ к сети при первой сборке. Visual Studio, .NET SDK и PostgreSQL на Windows-компьютере конечного пользователя не требуются: Windows-приложения собираются в Docker на основе `Desktop.Dockerfile`, API запускается в контейнере `FitnessClub.Api/Dockerfile`.
 
-Для разработки и тестов нужен .NET SDK 9.x. Для тестов дополнительно нужен Docker Desktop, который поднимает изолированный PostgreSQL 17 из `compose.test.yaml`.
+Для разработки и тестов нужен .NET SDK 9.0 или новее. Для тестов дополнительно нужен Docker Desktop, который поднимает изолированный PostgreSQL 17 из `compose.test.yaml`.
 
 Секреты не хранятся в исходниках. `.env` исключён из Git; `.env.example` содержит имена переменных и безопасные пустые значения. Автономный `compose.yaml` хранит учётные данные в Docker-томе `copy_credentials`. `compose.shared.yml` хранит TLS PFX в томе `club_tls`.
 

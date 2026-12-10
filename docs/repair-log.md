@@ -25,8 +25,8 @@
 
 - В материалы добавлены пояснения, отделяющие первоначальные решения от итоговой реализации.
 - Этапы согласованы с девятью проектами решения и модулем тренировок.
-- Исторические скриншоты не объявлены доказательством сборки текущей версии; для этого указан воспроизводимый `Test.cmd` и TRX.
-- После добавления проверок права записи на тренировку статический состав тестов: 36 `[Fact]` и 19 `[PostgresFact]` (55 методов), не следует трактовать это как успешный запуск.
+- Исторические скриншоты не объявлены доказательством сборки текущей версии; для этого указан запуск полного набора в Visual Studio Test Explorer с `FitnessClub.runsettings`.
+- После добавления проверок права записи на тренировку статический состав тестов: 36 `[Fact]` и 18 `[PostgresFact]` (54 метода), не следует трактовать это как успешный запуск.
 
 ## 4. Развёртывание и резервное копирование
 
@@ -56,10 +56,18 @@
 ## 7. Тестовое окружение
 
 - Добавлен отдельный PostgreSQL 17 в `compose.test.yaml` на `127.0.0.1:55432` с временным хранилищем.
-- `Test.cmd` поднимает тестовую БД, задаёт `FITNESS_TEST_POSTGRES`, выполняет restore/build/test, создаёт TRX и удаляет только временную БД.
-- `PostgresFactAttribute` больше не пропускает интеграционные тесты при отсутствии переменной: запуск завершится ошибкой с инструкцией.
-- В архиве сохранено 36 unit и 19 PostgreSQL/API test-методов.
+- `Start-TestDatabase.cmd` поднимает только отдельную тестовую БД; `FitnessClub.runsettings` передаёт `FITNESS_TEST_POSTGRES` процессу тестов Visual Studio. Сборка и тестирование выполняются через Test Explorer; `Stop-TestDatabase.cmd` удаляет временную БД.
+- В этой версии интеграционные тесты ранее завершались ошибкой при отсутствии переменной. После исправления `PostgresFactAttribute` показывает их как `Skipped` в Test Explorer без настроенной тестовой БД; для полного прогона нужно запустить тестовую PostgreSQL и выбрать `FitnessClub.runsettings`.
+- В архиве сохранено 36 unit и 18 PostgreSQL/API test-методов.
 
 ## Ограничение проверки
 
-В среде подготовки архива отсутствуют Windows, .NET SDK 9, Docker Desktop/Engine, PowerShell и PostgreSQL CLI. Поэтому здесь выполнены статические проверки структуры, путей, XML/XAML, YAML, Markdown-ссылок и манифеста, но не выполнены `dotnet build`, `dotnet test`, `Start.cmd`, `Stop.cmd` и развёртывание на чистой Windows 10/11. Для окончательной приёмки нужно запустить `FitnessClub\Test.cmd` на Windows с Docker Desktop и сохранить `FitnessClub\TestResults\fitnessclub-tests.trx`; затем отдельно проверить `Start.cmd`, перезапуск, `Stop.cmd` и `Create-Copy.cmd`.
+В среде подготовки архива отсутствуют Windows, .NET SDK, поддерживающий net9.0, Docker Desktop/Engine, PowerShell и PostgreSQL CLI. Поэтому здесь выполнены статические проверки структуры, путей, XML/XAML, YAML, Markdown-ссылок и манифеста, но не выполнены `dotnet build`, `dotnet test`, `Start.cmd`, `Stop.cmd` и развёртывание на чистой Windows 10/11. Для окончательной приёмки нужно запустить отдельную тестовую БД через `Start-TestDatabase.cmd`, выбрать `FitnessClub.runsettings` и выполнить все тесты в Visual Studio Test Explorer; затем отдельно проверить `Start.cmd`, перезапуск, `Stop.cmd` и `Create-Copy.cmd`.
+
+
+## Исправление запуска тестов из Visual Studio
+
+- Причина: Test Explorer запускал 18 PostgreSQL-интеграционных тестов без переменной `FITNESS_TEST_POSTGRES`, поэтому они падали при создании `PostgresTestHost`.
+- `PostgresFactAttribute` теперь явно помечает эти тесты как `Skipped`, если тестовая строка подключения не задана. Модульные тесты выполняются независимо.
+- Для полного прогона в Visual Studio запускается `Start-TestDatabase.cmd`, затем выбирается `FitnessClub.runsettings` и выполняется **Запуск всех тестов** в Test Explorer. После завершения запускается `Stop-TestDatabase.cmd`.
+- При запуске полного тестового прогона внутри этой среды .NET SDK, Windows и Docker Desktop отсутствуют, поэтому фактический `dotnet test` не выполнялся.

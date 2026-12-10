@@ -13,7 +13,7 @@
 
 - тема курсового проекта согласована с преподавателем;
 - создан репозиторий проекта;
-- установлены .NET SDK 9 и Git;
+- установлены .NET SDK 9.0 или новее и Git;
 - исходное состояние проверяется командой `git status`;
 - окончательная реализация находится в каталоге `FitnessClub`.
 
@@ -262,13 +262,7 @@ public async Task VisitIntegration_WhenMembershipIsBlocked_RejectsVisit()
 
 ![Результат dotnet test на этапе 3](images/dotnet-test.png)
 
-Для проверки окончательной версии из корня репозитория следует выполнить на Windows с установленным .NET SDK 9:
-
-```powershell
-cd FitnessClub
-dotnet build FitnessClub.sln
-dotnet test FitnessClub.sln --no-build
-```
+Для проверки окончательной версии откройте `FitnessClub.sln` в Visual Studio. Запустите `Start-TestDatabase.cmd`, выберите `FitnessClub.runsettings` в настройках выполнения решения и выполните **Запуск всех тестов** в Test Explorer. После завершения тестов остановите тестовую БД через `Stop-TestDatabase.cmd`.
 
 Исторические скриншоты не подтверждают результат сборки текущей версии. Фактический результат повторного запуска необходимо фиксировать отдельно.
 
@@ -328,4 +322,4 @@ flowchart TD
 
 ## Актуализация итоговой структуры
 
-Таблица текущей версии отражает девять проектов в `FitnessClub.sln`. Отдельный `FitnessClub.WorkoutModule` добавлен после первоначальной интеграции; его HTTP-контракты расположены в `FitnessClub.Api/WorkoutEndpoints.cs`, а WPF-представление — в `FitnessClub.Desktop/Views/WorkoutsView.xaml`. Архитектурные схемы текущего решения обновлены в `images/uml_1.png`–`images/uml_6.png`; редактируемые исходники диаграмм находятся рядом в `.dot` файлах. Скриншоты `dotnet build`/`dotnet test` в основной части отчёта относятся к моменту первоначального этапа и не являются подтверждением текущей версии. Для воспроизводимой финальной проверки предназначен `FitnessClub\Test.cmd`.
+Таблица текущей версии отражает девять проектов в `FitnessClub.sln`. Отдельный `FitnessClub.WorkoutModule` добавлен после первоначальной интеграции; его HTTP-контракты расположены в `FitnessClub.Api/WorkoutEndpoints.cs`, а WPF-представление — в `FitnessClub.Desktop/Views/WorkoutsView.xaml`. Архитектурные схемы текущего решения обновлены в `images/uml_1.png`–`images/uml_6.png`; редактируемые исходники диаграмм находятся рядом в `.dot` файлах. Скриншоты `dotnet build`/`dotnet test` в основной части отчёта относятся к моменту первоначального этапа и не являются подтверждением текущей версии. Для воспроизводимой финальной проверки используется Visual Studio Test Explorer с `FitnessClub.runsettings`; перед запуском тестов отдельная БД поднимается через `Start-TestDatabase.cmd`.
