@@ -40,7 +40,6 @@ public sealed class WorkoutsViewModel : PageViewModel
     public ObservableCollection<WorkoutRow> Items { get; } = new();
     public ObservableCollection<CustomerDto> Customers { get; } = new();
 
-    // Фиксированный перечень исключает произвольные и неодинаково написанные виды тренировок.
     public ObservableCollection<string> WorkoutTypes { get; } = new(new[]
     {
         "Силовая",
@@ -148,10 +147,10 @@ public sealed class WorkoutsViewModel : PageViewModel
             return Task.CompletedTask;
         _editingId = row.Workout.Id;
         _editingVersion = row.Workout.Version;
-        _editingNotes = row.Workout.Notes; // Сохраняем старое примечание, хотя поле больше не показывается в интерфейсе.
+        _editingNotes = row.Workout.Notes; 
         Customer = Customers.FirstOrDefault(c => c.Id == row.Workout.CustomerId);
         if (!WorkoutTypes.Contains(row.Workout.WorkoutType))
-            WorkoutTypes.Add(row.Workout.WorkoutType); // Поддержка ранее сохранённых пользовательских значений.
+            WorkoutTypes.Add(row.Workout.WorkoutType); 
         WorkoutType = row.Workout.WorkoutType;
         Date = row.Workout.ScheduledAt.Date;
         Time = row.Workout.ScheduledAt.ToString("HH:mm");

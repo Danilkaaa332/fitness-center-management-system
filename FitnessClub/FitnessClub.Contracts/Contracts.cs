@@ -36,7 +36,6 @@ public interface IMembershipValidationService
         CancellationToken cancellationToken = default);
 }
 
-
 public record CustomerDto(
     Guid Id,
     string FullName,
@@ -85,7 +84,6 @@ public record VisitDto(
     long Version = 1
 );
 
-
 public static class CustomerStatuses
 {
     public const string Active = "Active";
@@ -103,8 +101,6 @@ public record SummaryReportDto(
     decimal? RevenueTotal,
     int WorkoutsCompleted = 0
 );
-
-// --- Модуль тренировок (issue #1) ---
 
 public static class WorkoutStatuses
 {

@@ -38,7 +38,6 @@ internal sealed class MemoryRepository : IFitnessRepository
         return Task.FromResult(new RegisterVisitResult(true, null, v));
     }
 
-    // --- Тренировки ---
     public WorkoutDto SaveWorkout(WorkoutDto workout, bool create)
     {
         var hasMembership = memberships.Values.Any(m =>

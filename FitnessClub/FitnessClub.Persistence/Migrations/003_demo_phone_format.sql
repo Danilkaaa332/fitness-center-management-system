@@ -1,4 +1,4 @@
--- Correct the original three demo phone numbers without changing other customers.
+
 UPDATE customers
 SET phone = '+' || phone
 WHERE (id, phone) IN (

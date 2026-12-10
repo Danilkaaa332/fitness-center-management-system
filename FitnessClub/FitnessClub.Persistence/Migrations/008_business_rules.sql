@@ -1,6 +1,5 @@
--- Правила предметной области, которые должны соблюдаться и при прямом обращении к API/БД.
 
--- Нормализация номера: форматирование игнорируется, российский префикс 8 приводится к 7.
+
 CREATE OR REPLACE FUNCTION fitness_normalize_phone(value text)
 RETURNS text
 LANGUAGE sql
@@ -14,8 +13,6 @@ AS $$
     FROM (SELECT regexp_replace(coalesce(value, ''), '[^0-9]', '', 'g') AS digits) normalized;
 $$;
 
--- Активные карточки не могут иметь один и тот же нормализованный телефон.
--- Advisory lock сериализует одновременные операции создания/изменения/восстановления.
 CREATE OR REPLACE FUNCTION guard_customer_phone_duplicate()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -49,9 +46,6 @@ BEGIN
 END;
 $$;
 
--- Не скрываем уже существующие конфликты при обновлении старой базы.
--- Миграция завершится понятной ошибкой до включения новых правил; записи нужно
--- вручную сверить и объединить/исправить, не удаляя историю клиентов.
 DO $$
 BEGIN
     IF EXISTS (
@@ -75,16 +69,13 @@ CREATE TRIGGER customer_phone_duplicate_guard
 BEFORE INSERT OR UPDATE OF phone, archived_at ON customers
 FOR EACH ROW EXECUTE FUNCTION guard_customer_phone_duplicate();
 
--- Бизнес-правило: периоды абонементов со статусом Active/Frozen одного клиента
--- не должны пересекаться. Даты считаются включительно. Блокированные записи
--- (отмена/полный возврат) не блокируют новый период.
 CREATE OR REPLACE FUNCTION guard_membership_period_overlap()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
     IF NEW.status IN ('Active', 'Frozen') THEN
-        -- Блокировка строки клиента защищает от параллельной продажи второго абонемента.
+        
         PERFORM 1 FROM customers WHERE id = NEW.customer_id FOR UPDATE;
 
         IF EXISTS (
@@ -126,7 +117,6 @@ CREATE TRIGGER membership_period_overlap_guard
 BEFORE INSERT OR UPDATE OF customer_id, start_date, end_date, status ON memberships
 FOR EACH ROW EXECUTE FUNCTION guard_membership_period_overlap();
 
--- В новой модели тренировки имеют ограниченный размер полей.
 ALTER TABLE workouts
     ADD CONSTRAINT ck_workouts_type_length CHECK (length(btrim(workout_type)) BETWEEN 1 AND 100),
     ADD CONSTRAINT ck_workouts_notes_length CHECK (notes IS NULL OR length(notes) <= 1000);

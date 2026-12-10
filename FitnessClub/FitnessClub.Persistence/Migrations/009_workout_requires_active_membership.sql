@@ -1,12 +1,11 @@
--- Для запланированной тренировки требуется собственный действующий абонемент клиента,
--- покрывающий календарную дату занятия. Защита действует и при прямом SQL INSERT/UPDATE.
+
+
 CREATE OR REPLACE FUNCTION guard_workout_active_membership()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    -- Разрешаем завершить/отменить уже существующую запись без повторной
-    -- проверки абонемента. Но INSERT и изменение клиента/даты требуют право записи.
+
     IF TG_OP = 'UPDATE'
        AND NEW.status <> 'Scheduled'
        AND NEW.customer_id = OLD.customer_id
@@ -14,8 +13,6 @@ BEGIN
         RETURN NEW;
     END IF;
 
-    -- Та же блокировка строки клиента применяется при изменении абонементов
-    -- в guard_membership_period_overlap (миграция 008).
     PERFORM 1
     FROM customers
     WHERE id = NEW.customer_id

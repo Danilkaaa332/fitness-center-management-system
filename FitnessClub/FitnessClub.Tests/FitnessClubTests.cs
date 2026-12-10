@@ -161,8 +161,6 @@ public class FitnessClubTests
         Assert.Equal(a.VisitDate, local!.VisitDate);
     }
 
-    // --- Issue #5: бизнес-правила абонементов ---
-
     [Fact]
     public async Task MembershipService_WhenMembershipIsActive_ReturnsValid()
     {
@@ -265,8 +263,6 @@ public class FitnessClubTests
 
         Assert.False(ClubRules.Available(blocked, ClubRules.Today));
     }
-
-    // --- Issue #1: тесты модуля тренировок ---
 
     [Fact]
     public void WorkoutService_Create_WithValidData_ReturnsScheduledWorkout()

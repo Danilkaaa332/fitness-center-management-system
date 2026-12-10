@@ -139,8 +139,6 @@ public static class ClubSnapshot
         if (!footer.RootElement.GetProperty("complete").GetBoolean() || input.ReadLine() != null)
             throw new InvalidDataException("Некорректное окончание снимка базы.");
 
-        // During bulk import user triggers are disabled for performance. Re-check the
-        // business invariants explicitly before restoring normal trigger behaviour.
         ValidateImportedBusinessRules(db, tx);
 
         Sql(db, tx, """

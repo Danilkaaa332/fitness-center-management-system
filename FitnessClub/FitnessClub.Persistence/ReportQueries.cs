@@ -46,7 +46,5 @@ public sealed partial class PostgresFitnessRepository
             r.IsDBNull(4) ? null : r.GetDecimal(4), Count(r, 5), Count(r, 6)), from, to, finance, DateOnly.FromDateTime(ClubRules.Today))!;
     }
 
-    // PostgreSQL COUNT(*) возвращает bigint (int8), а DTO использует int.
-    // Проверяем диапазон явно, чтобы отчёт не завершался InvalidCastException.
     private static int Count(NpgsqlDataReader reader, int ordinal) => checked((int)reader.GetInt64(ordinal));
 }

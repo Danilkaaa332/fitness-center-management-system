@@ -15,7 +15,7 @@ public sealed partial class PostgresFitnessRepository
     {
         if (create)
         {
-            // Блокировка строки клиента защищает от одновременного архивирования/блокировки.
+            
             EnsureWorkoutCustomerCanBeScheduled(connection, tx, workout.CustomerId, workout.ScheduledAt);
 
             using var insert = Command(connection, tx,
@@ -27,7 +27,6 @@ public sealed partial class PostgresFitnessRepository
             return One(insert, Workout)!;
         }
 
-        // Обновление
         using var lockRow = Command(connection, tx,
             "SELECT " + WorkoutColumns + " FROM workouts WHERE id=$1 FOR UPDATE", workout.Id);
         var current = One(lockRow, Workout) ?? throw new MissingRecordException("Тренировка не найдена.");
@@ -89,10 +88,6 @@ public sealed partial class PostgresFitnessRepository
         if (status != CustomerStatuses.Active)
             throw new DataConflictException("Нельзя назначить тренировку заблокированному клиенту.");
 
-        // Абонемент должен принадлежать этому клиенту, иметь Active-статус
-        // и покрывать календарную дату тренировки (обе границы включительны).
-        // Строка клиента уже заблокирована FOR UPDATE; миграция 008 использует
-        // ту же блокировку при продаже/изменении абонемента.
         using var membership = Command(connection, tx,
             "SELECT id FROM memberships " +
             "WHERE customer_id=$1 AND status='Active' " +

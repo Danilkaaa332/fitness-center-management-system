@@ -12,7 +12,6 @@ public interface IFitnessRepository
     Task<RegisterVisitResult> AddVisitAsync(RegisterVisitRequest request, CancellationToken ct);
     IReadOnlyList<VisitDto> GetVisits();
 
-    // Тренировки
     WorkoutDto SaveWorkout(WorkoutDto workout, bool create);
     WorkoutDto? GetWorkout(Guid id);
     IReadOnlyList<WorkoutDto> GetWorkouts(Guid? customerId = null);

@@ -1,4 +1,4 @@
--- Локальная идентичность базы не переносится в снимках.
+
 CREATE TABLE club_instance (singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton), id uuid NOT NULL DEFAULT gen_random_uuid(), initial_login_shown boolean NOT NULL DEFAULT false);
 INSERT INTO club_instance(initial_login_shown) SELECT EXISTS(SELECT 1 FROM employees);
 ALTER TABLE customers ADD COLUMN version bigint NOT NULL DEFAULT 1;

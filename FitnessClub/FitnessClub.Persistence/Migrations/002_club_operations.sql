@@ -23,7 +23,7 @@ INSERT INTO tariffs(name,duration_days,price) VALUES
     ('Разовое посещение',1,500), ('Месячный безлимит',30,3500),
     ('Квартальный',90,9000), ('Годовой с бассейном',365,24000);
 
--- Версия 001 не сохраняла дату продажи. Существующие строки остаются без даты.
+
 ALTER TABLE memberships ADD COLUMN tariff_id uuid REFERENCES tariffs(id),
     ADD COLUMN request_id uuid UNIQUE, ADD COLUMN sold_at timestamptz,
     ADD COLUMN previous_status text CHECK (previous_status IN ('Active','Frozen'));
