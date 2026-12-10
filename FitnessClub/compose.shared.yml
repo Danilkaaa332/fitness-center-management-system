@@ -1,4 +1,4 @@
-# Дополнительная конфигурация общего сервера для docker-compose.yml.
+
 services:
   api:
     environment:

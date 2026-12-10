@@ -8,7 +8,6 @@ try {
     try { $lock = [IO.File]::Open((Join-Path $state.FullName 'start.lock'),'OpenOrCreate','ReadWrite','None') }
     catch { throw 'Запуск или остановка уже выполняются.' }
 
-    # Закрываем только WPF-клиент, PID и полный путь которого сохранены этой копией.
     $pidPath = Join-Path $state.FullName 'client.pid'
     $clientPathFile = Join-Path $state.FullName 'client.path'
     if ((Test-Path -LiteralPath $pidPath) -and (Test-Path -LiteralPath $clientPathFile)) {

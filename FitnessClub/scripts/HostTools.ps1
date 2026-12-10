@@ -33,7 +33,7 @@ function Test-Port([int]$Port) {
 }
 
 function Docker-Value([string[]]$Arguments) {
-    # Вывод диагностики Docker не смешивается со значениями (в том числе с локальным секретом).
+    
     $ErrorActionPreference = 'Continue'
     $result = @(& docker @Arguments 2>$null)
     if ($LASTEXITCODE -eq 0) { return ($result -join "`n").Trim() }
@@ -61,7 +61,6 @@ function Start-Engine {
     if (-not (Docker-Value @('compose','version','--short'))) { throw 'Требуется Docker Compose v2 из Docker Desktop.' }
 }
 
-
 function Project-Name {
     $state = [IO.Directory]::CreateDirectory((Join-Path $Root '.fitnessclub-portable'))
     $identity = Join-Path $state.FullName 'project-name'
@@ -70,7 +69,7 @@ function Project-Name {
         if ($saved -notmatch '^fitnessclub-copy(?:-[0-9a-f]{16})?$') { throw 'Некорректный локальный идентификатор проекта.' }
         return $saved
     }
-    # Adopt existing containers only when they belong to this exact installation.
+    
     $rootPath = [IO.Path]::GetFullPath($Root).TrimEnd('\','/')
     $projects = @()
     $ids = Docker-Value @('ps','-aq','--filter','label=com.docker.compose.service=copy-db')

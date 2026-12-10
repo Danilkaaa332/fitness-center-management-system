@@ -98,8 +98,6 @@ FitnessClub.Persistence/Migrations/007_workouts.sql
 FitnessClub.WorkoutModule/FitnessClub.WorkoutModule.csproj
 FitnessClub.WorkoutModule/WorkoutService.cs
 compose.test.yaml
-Test.cmd
-scripts/Test.ps1
 FitnessClub.Desktop/ViewModels/WorkoutsViewModel.cs
 FitnessClub.Desktop/Views/WorkoutsView.xaml
 FitnessClub.Desktop/Views/WorkoutsView.xaml.cs

@@ -100,7 +100,7 @@ function New-Delivery($snapshot,$key) {
     [IO.File]::WriteAllText($forCopy,(Compose-ForCopy $key 'club.jsonl'),[Text.UTF8Encoding]::new($false))
     $stampFile = Join-Path $temporary 'source.sha256'
     [IO.File]::WriteAllText($stampFile,(Get-SourceStamp))
-    # These development settings may contain a private connection string on the owner's PC.
+    
     $clean = @{
         '.env.example' = "POSTGRES_PASSWORD=`nPOSTGRES_PORT=5432`nFITNESS_ADMIN_PASSWORD=`nFITNESS_LOCAL_API_PORT=5080`nFITNESS_DB_HOST_PORT=0`nFITNESS_DB_HOST=db`nFITNESS_DB_PORT=5432`nFITNESS_DB_NAME=fitnessclub`nFITNESS_DB_USER=fitnessclub`nFITNESS_BIND_ADDRESS=0.0.0.0`nFITNESS_SHARED_PORT=5443`n"
         'FitnessClub.Api/appsettings.json' = '{"Logging":{"LogLevel":{"Default":"Information","Microsoft.AspNetCore":"Warning"}},"AllowedHosts":"*"}'
