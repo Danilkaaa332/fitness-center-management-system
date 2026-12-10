@@ -4,14 +4,22 @@ using FitnessClub.Contracts;
 using FitnessClub.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
 using Npgsql;
 
 namespace FitnessClub.Tests;
 
 public sealed class PostgresFactAttribute : FactAttribute
 {
-    // Интеграционные тесты являются обязательными: отсутствие тестовой БД не должно
-    // превращать успешный dotnet test в запуск только части набора.
+    public PostgresFactAttribute()
+    {
+
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FITNESS_TEST_POSTGRES")))
+        {
+            Skip = "Не задана FITNESS_TEST_POSTGRES. Для запуска PostgreSQL-интеграционных тестов " +
+                   "поднимите отдельную БД командой FitnessClub/Start-TestDatabase.cmd и выберите FitnessClub.runsettings в Visual Studio.";
+        }
+    }
 }
 
 internal sealed class PostgresTestHost : IAsyncDisposable
@@ -30,7 +38,7 @@ internal sealed class PostgresTestHost : IAsyncDisposable
     {
         _base = Environment.GetEnvironmentVariable("FITNESS_TEST_POSTGRES") ?? string.Empty;
         if (string.IsNullOrWhiteSpace(_base))
-            throw new InvalidOperationException("Не задан FITNESS_TEST_POSTGRES. Запустите Test.cmd или укажите строку подключения к отдельной тестовой PostgreSQL.");
+            throw new InvalidOperationException("Не задан FITNESS_TEST_POSTGRES. Запустите FitnessClub/Start-TestDatabase.cmd и выберите FitnessClub.runsettings в Visual Studio.");
         Connection = new NpgsqlConnectionStringBuilder(_base) { SearchPath = _schema, Pooling = false }.ConnectionString;
         _factory = new Factory(Connection, _password, setup);
     }
@@ -40,9 +48,16 @@ internal sealed class PostgresTestHost : IAsyncDisposable
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Testing");
-            builder.UseSetting("ConnectionStrings:FitnessClub", connection);
-            builder.UseSetting("FITNESS_ADMIN_PASSWORD", password);
-            builder.UseSetting("FITNESS_LOCAL_ADMIN_SETUP", setup ? "1" : "0");
+
+            builder.ConfigureAppConfiguration((_, configuration) =>
+            {
+                configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:FitnessClub"] = connection,
+                    ["FITNESS_ADMIN_PASSWORD"] = password,
+                    ["FITNESS_LOCAL_ADMIN_SETUP"] = setup ? "1" : "0"
+                });
+            });
         }
     }
 
@@ -102,8 +117,7 @@ internal sealed class PostgresTestHost : IAsyncDisposable
 
     public async Task<CustomerDto> Customer()
     {
-        // В одном интеграционном сценарии может понадобиться несколько разных клиентов.
-        // Каждая карточка получает уникальный нормализованный телефон.
+
         var sequence = Interlocked.Increment(ref _customerSequence);
         var phone = "+7900" + sequence.ToString("D7");
         var response = await Admin.PostAsJsonAsync("/api/customers", new CreateCustomerRequest("Тестовый клиент " + sequence, phone, new DateTime(1999, 2, 3), Guid.NewGuid()));

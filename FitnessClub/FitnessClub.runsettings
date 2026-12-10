@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <RunConfiguration>
+    <EnvironmentVariables>
+      <FITNESS_TEST_POSTGRES>Host=127.0.0.1;Port=55432;Database=fitnessclub_test;Username=fitnessclub_test;Password=fitnessclub_test_password;Pooling=false</FITNESS_TEST_POSTGRES>
+    </EnvironmentVariables>
+  </RunConfiguration>
+</RunSettings>
